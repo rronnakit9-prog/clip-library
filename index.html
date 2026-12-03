@@ -205,8 +205,18 @@ function openForm(id){
  $("f_rate").value=c.rate||0;$("f_date").value=c.date||"";$("f_note").value=c.note||"";
  formThumb();dlg.showModal();
 }
+var HELPER="https://douyin-helper.r-ronnakit9.workers.dev/";
+function isShortDy(u){return/^https:\/\/v\.douyin\.com\//i.test(u||"")}
+async function resolveShort(u){ // short Douyin link -> {full,title} via own Cloudflare Worker
+ if(IN_CLAUDE||!isShortDy(u))return null;
+ try{var r=await fetch(HELPER+"?url="+encodeURIComponent(u)),d=await r.json();return d&&d.full?d:null}catch(e){return null}}
 function cleanLink(skip){var el=$("f_file"),m=el.value.match(/https?:\/\/[^\s"'<>฀-๿]+/i);
- if(m){var u=m[0].replace(/[)\].,;!]+$/,"");el.value=u;if(!skip&&!$("f_title").value.trim())autoTitle(false)}if(!skip){showPv();formThumb()}}
+ if(m){var u=m[0].replace(/[)\].,;!]+$/,"");el.value=u;
+  if(!skip&&isShortDy(u)&&!IN_CLAUDE){$("f_msg").textContent="กำลังแปลงลิงก์ย่อ…";
+   resolveShort(u).then(function(d){if($("f_file").value!==u)return;
+    if(d){$("f_file").value=d.full;if(d.title&&!$("f_title").value.trim())$("f_title").value=d.title;$("f_msg").textContent="แปลงลิงก์ย่อเป็นลิงก์เต็มแล้ว";showPv()}
+    else $("f_msg").textContent="แปลงลิงก์ย่อไม่สำเร็จ ลองวางลิงก์เต็มแทน"});return}
+  if(!skip&&!$("f_title").value.trim())autoTitle(false)}if(!skip){showPv();formThumb()}}
 function fallbackTitle(){return "คลิป #"+(clips.length+1)}
 function embed(u,tin){
  var s=sec(tin)||0,m,y=ytId(u);
@@ -233,6 +243,8 @@ async function togPv(id){var b=$("pv_"+id);if(b.innerHTML){var ov=b.querySelecto
   b.innerHTML='<div class="pv"><div class="sub">⏬ กำลังโหลดคลิป ('+mb(c.vsize||0)+')…</div></div>';
   try{var bl=await clipBlob(c),u=URL.createObjectURL(bl);b.innerHTML='<div class="pv"><video controls playsinline data-ou="1" src="'+u+(s?"#t="+s:"")+'"></video></div>'}
   catch(e){b.innerHTML='<div class="pv"><div class="sub">'+(c.local?"ไฟล์นี้เก็บไว้ในเครื่องอื่น หรือถูกล้างไปแล้ว":"โหลดไฟล์ไม่ได้")+'</div></div>'}return}
+ if(isShortDy(c.file)&&!IN_CLAUDE){b.innerHTML='<div class="pv"><div class="sub">กำลังแปลงลิงก์ย่อ…</div></div>';
+  var d=await resolveShort(c.file);if(d){c.file=d.full;if(d.title&&/^คลิป #\d+$/.test(c.title))c.title=d.title;persist();dbSet(c);render();b=$("pv_"+id)}}
  var h=embed(c.file,c.tin)||'<div class="sub">ไม่มีลิงก์ให้พรีวิว</div>';b.innerHTML=pvWrap(h)}
 function copyLink(u){
  function done(){toast("คัดลอกลิงก์แล้ว นำไปวางเปิดในแอปได้เลย")}
