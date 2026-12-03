@@ -43,6 +43,8 @@ button:hover{filter:brightness(.96)}
 .thw{position:relative}
 .thw .ck{position:absolute;left:6px;top:6px;margin:0;z-index:3}
 .th.tall{aspect-ratio:9/16}
+.pv{position:relative}
+.th iframe.dy,.pv iframe.dy{position:absolute;left:0;top:0;inset:auto;width:324px;height:576px;transform-origin:0 0}
 .th.playing{cursor:default;background:#000}
 .th iframe,.th video{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;display:block}
 .th .x{position:absolute;right:6px;top:6px;z-index:4;background:rgba(0,0,0,.65);color:#fff;border:0;border-radius:99px;width:28px;height:28px;padding:0;font-size:14px;line-height:28px}
@@ -82,7 +84,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .fg .f{grid-column:1/-1}
 label{font-size:12px;color:var(--mu);display:block;margin-bottom:2px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.pv.tallpv{aspect-ratio:9/16;max-height:70vh;width:auto;margin-left:auto;margin-right:auto;max-width:100%}
+.pv.tallpv{aspect-ratio:9/16;width:min(100%,calc(70vh * 9 / 16));margin-left:auto;margin-right:auto;max-width:100%}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:8px 14px;border-radius:99px;font-size:14px;z-index:9;max-width:90vw;text-align:center}
 .code{font:600 13px/1.4 ui-monospace,Consolas,monospace;background:var(--tx);color:var(--bg);border:0;border-radius:6px;padding:1px 8px;margin-bottom:4px;cursor:pointer}
 .thp{display:flex;gap:10px;align-items:center}
@@ -130,7 +132,7 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:2px}
  <div class="fg">
   <div class="f"><label>ลิงก์ (วางข้อความอะไรมาก็ได้ ระบบตัดเหลือแต่ลิงก์ให้)</label><input id="f_file" placeholder="วางลิงก์ที่นี่" onpaste="setTimeout(cleanLink,0)" onblur="cleanLink()"></div>
   <div class="f" id="pvbox" hidden></div>
-  <div class="f"><label>ชื่อคลิป (เว้นว่างได้ ระบบตั้งให้อัตโนมัติ)</label><div class="row" style="margin:0"><input id="f_title" style="flex:1"><button type="button" onclick="autoTitle(true)">✨ ตั้งชื่อ</button><button type="button" class="p" onclick="aiName()">🤖 AI ดูคลิป</button></div><div class="sub" id="f_msg"></div></div>
+  <div class="f"><label>ชื่อคลิป (เว้นว่างได้ ระบบตั้งให้อัตโนมัติ)</label><div class="row" style="margin:0"><input id="f_title" style="flex:1"><button type="button" onclick="autoTitle(true)">✨ ตั้งชื่อ</button><button type="button" onclick="trTitle(true)">🌐 แปล</button><button type="button" class="p" onclick="aiName()">🤖 AI ดูคลิป</button></div><div class="sub" id="f_msg"></div></div>
   <div class="f"><button type="button" onclick="$('vf').click()">📁 เลือกไฟล์วิดีโอจากเครื่อง (เก็บไฟล์ไว้ในเว็บ ดูและดาวน์โหลดไปตัดต่อได้)</button><input type="file" id="vf" accept="video/*" hidden onchange="pickVideo(this)"></div>
   <div class="f"><label>รูปปก</label><div class="thp"><img id="f_thimg" alt=""><div class="row" style="margin:0"><button type="button" onclick="$('tf').click()">🖼 เลือกรูป</button><button type="button" onclick="clearThumb()">ลบรูปปก</button></div></div><input type="file" id="tf" accept="image/*" hidden onchange="pickThumb(this)"><div class="sub" id="f_thmsg">YouTube ได้รูปปกอัตโนมัติ · Douyin: แคปหน้าจอคลิปแล้วกด Ctrl+V ในหน้านี้ได้เลย</div></div>
 
@@ -200,10 +202,10 @@ function render(){
   '</div>'}).join(""):
   '<div class="empty">ยังไม่มีคลิป กด “+ เพิ่มคลิป” เพื่อเริ่มต้น</div>';
  r.forEach(function(c){if(isShortDy(c.file)&&!IN_CLAUDE&&!resolving[c.id]){resolving[c.id]=1;resolveShort(c.file).then(function(d){if(d){c.file=d.full;persist();dbSet(c);render()}})}});
- renderSide()}
+ renderSide();fitDy()}
 var resolving={};
 function dyId(u){var m=String(u||"").match(/(?:douyin\.com\/(?:video|note)\/|iesdouyin\.com\/share\/video\/|[?&]modal_id=)(\d{8,})/i);return m?m[1]:""}
-function dyCover(c){if(IN_CLAUDE||c.thumb||hasFile(c))return"";var v=dyId(c.file);return v?'<iframe src="https://open.douyin.com/player/video?vid='+v+'&autoplay=0" loading="lazy" scrolling="no" allowfullscreen allow="autoplay;fullscreen;encrypted-media" referrerpolicy="unsafe-url"></iframe>':""}
+function dyCover(c){if(IN_CLAUDE||c.thumb||hasFile(c))return"";var v=dyId(c.file);return v?'<iframe class="dy" src="https://open.douyin.com/player/video?vid='+v+'&autoplay=0" loading="lazy" scrolling="no" allowfullscreen allow="autoplay;fullscreen;encrypted-media" referrerpolicy="unsafe-url"></iframe>':""}
 function renderSide(){
  var ch=clips.filter(function(c){return sel.has(c.id)});
  $("sc").textContent=ch.length;
@@ -228,8 +230,26 @@ function isShortDy(u){return/^https:\/\/v\.douyin\.com\//i.test(u||"")}
 async function resolveShort(u){ // short Douyin link -> {full,title} via own Cloudflare Worker
  if(IN_CLAUDE||!isShortDy(u))return null;
  try{var r=await fetch(HELPER+"?url="+encodeURIComponent(u)),d=await r.json();return d&&d.full?d:null}catch(e){return null}}
-function cleanLink(skip){var el=$("f_file"),m=el.value.match(/https?:\/\/[^\s"'<>฀-๿]+/i);
+// Douyin/TikTok share text carries the caption: "7.43 xx:/ 05/12 <caption #tags> https://v.douyin.com/... 复制此链接…"
+function titleFromShare(text,url){
+ var i=text.indexOf(url);if(i<0)return"";var t=text.slice(0,i);
+ var k=t.lastIndexOf(":/");if(k>=0)t=t.slice(k+2);
+ t=t.replace(/复制打开抖音[，,]?\s*看看/g,"").replace(/【[^】]*的作品】/g,"").replace(/^\s*[\d.]+\s+/,"").replace(/^\s*\d{1,2}\/\d{1,2}\s+/,"");
+ var noTags=t.split(/\s#|^#/)[0].trim();t=(noTags.length>=2?noTags:t.replace(/\s+/g," ")).trim().replace(/[，,。.\s]+$/,"");
+ return t.length>80?t.slice(0,80)+"…":t}
+// translate a Chinese title to Thai via the Worker (Workers AI); keeps the original in the note
+async function trTitle(manual){
+ var el=$("f_title"),src=el.value.trim(),msg=$("f_msg");
+ if(!/[㐀-鿿]/.test(src)){if(manual)msg.textContent="ชื่อนี้ไม่มีภาษาจีนให้แปล";return}
+ if(IN_CLAUDE){if(manual)msg.textContent="แปลได้บนเว็บ GitHub เท่านั้น";return}
+ msg.textContent="กำลังแปลชื่อ…";
+ try{var d=await(await fetch(HELPER+"?mode=tr&text="+encodeURIComponent(src))).json();
+  if(el.value.trim()!==src)return;
+  if(d.text){el.value=d.text.trim();var n=$("f_note");if(n.value.indexOf(src)<0)n.value=(n.value.trim()?n.value.trim()+"\n":"")+"ชื่อเดิม: "+src;msg.textContent="แปลชื่อแล้ว (ชื่อเดิมอยู่ในโน้ต)"}
+  else msg.textContent="แปลไม่สำเร็จ"}catch(e){msg.textContent="แปลไม่สำเร็จ"}}
+function cleanLink(skip){var el=$("f_file"),raw=el.value,m=raw.match(/https?:\/\/[^\s"'<>฀-๿一-鿿]+/i);
  if(m){var u=m[0].replace(/[)\].,;!]+$/,"");el.value=u;
+  if(!skip&&raw.trim()!==u&&!$("f_title").value.trim()){var st=titleFromShare(raw,m[0]);if(st){$("f_title").value=st;trTitle()}}
   if(!skip&&isShortDy(u)&&!IN_CLAUDE){$("f_msg").textContent="กำลังแปลงลิงก์ย่อ…";
    resolveShort(u).then(function(d){if($("f_file").value!==u)return;
     if(d){$("f_file").value=d.full;if(d.title&&!$("f_title").value.trim())$("f_title").value=d.title;$("f_msg").textContent="แปลงลิงก์ย่อเป็นลิงก์เต็มแล้ว";showPv()}
@@ -246,15 +266,18 @@ function embed(u,tin,auto){
   return'<iframe src="https://player.vimeo.com/video/'+m[1]+(auto?"?autoplay=1":"")+(s?"#t="+s+"s":"")+'" allowfullscreen allow="autoplay;fullscreen"></iframe>';
  if(/\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(u))return'<video src="'+esc(u)+'" controls playsinline'+(auto?" autoplay":"")+'></video>';
  if(m=u.match(/(?:douyin\.com\/(?:video|note)\/|iesdouyin\.com\/share\/video\/|[?&]modal_id=)(\d{8,})/i))
-  return'<iframe class="tall" src="https://open.douyin.com/player/video?vid='+m[1]+'&autoplay='+(auto?1:0)+'" allowfullscreen allow="autoplay;fullscreen;encrypted-media" referrerpolicy="unsafe-url"></iframe>';
+  return'<iframe class="tall dy" scrolling="no" src="https://open.douyin.com/player/video?vid='+m[1]+'&autoplay='+(auto?1:0)+'" allowfullscreen allow="autoplay;fullscreen;encrypted-media" referrerpolicy="unsafe-url"></iframe>';
  if(m=u.match(/tiktok\.com\/(?:@[^\/]+\/video|embed(?:\/v2)?)\/(\d{8,})/i))
   return'<iframe class="tall" src="https://www.tiktok.com/embed/v2/'+m[1]+'" allowfullscreen allow="encrypted-media;fullscreen"></iframe>';
  var short=/v\.douyin\.com|vm\.tiktok\.com|vt\.tiktok\.com/i.test(u);
  return'<div class="sub" style="text-align:center;padding:12px"><span>'+(short?"ลิงก์ย่อเล่นในหน้านี้ไม่ได้<br>เปิดในแอปแล้วคัดลอกลิงก์เต็ม (มีเลขคลิป) มาแทน":"เว็บนี้ฝังพรีวิวไม่ได้")+
   '<br><button type="button" class="p" style="margin-top:8px" onclick="copyLink(\''+esc(u).replace(/'/g,"%27")+'\')">📋 คัดลอกลิงก์</button></span></div>'}
-function isTall(h){return/class="tall"/.test(h)}
+function isTall(h){return/class="tall/.test(h)}
+// Douyin's player only lays out correctly at ~324x576: draw it at that size and scale to the box
+function fitDy(){document.querySelectorAll("iframe.dy").forEach(function(f){var w=f.parentNode.clientWidth;if(w)f.style.transform="scale("+(w/324)+")"})}
+window.addEventListener("resize",fitDy);
 function pvWrap(h){return'<div class="pv'+(isTall(h)?" tallpv":"")+'">'+h+'</div>'}
-function showPv(){var b=$("pvbox"),h=embed($("f_file").value.trim(),$("f_in").value);b.hidden=!h;b.innerHTML=h?pvWrap(h):""}
+function showPv(){var b=$("pvbox"),h=embed($("f_file").value.trim(),$("f_in").value);b.hidden=!h;b.innerHTML=h?pvWrap(h):"";fitDy()}
 async function togPv(id){ // play right inside the card's cover area
  var t=$("th_"+id),c=clips.find(function(x){return x.id===id});if(!t||!c||t.classList.contains("playing"))return;
  t.classList.add("playing");var X='<button type="button" class="x" onclick="event.stopPropagation();stopPv(\''+id+'\')" title="ปิด">✕</button>';
@@ -267,7 +290,7 @@ async function togPv(id){ // play right inside the card's cover area
   catch(e){msg(c.local?"ไฟล์นี้เก็บไว้ในเครื่องอื่น หรือถูกล้างไปแล้ว":"โหลดไฟล์ไม่ได้")}return}
  if(isShortDy(c.file)&&!IN_CLAUDE){msg("กำลังแปลงลิงก์ย่อ…");var d=await resolveShort(c.file);if(d){c.file=d.full;persist();dbSet(c)}}
  var h=embed(c.file,c.tin,1);if(!h){msg("ไม่มีลิงก์ให้เล่น");return}
- if(isTall(h))t.classList.add("tall");t.innerHTML=h+X}
+ if(isTall(h))t.classList.add("tall");t.innerHTML=h+X;fitDy()}
 function stopPv(id){var t=$("th_"+id);if(t){var v=t.querySelector("video[data-ou]");if(v)URL.revokeObjectURL(v.src)}render()}
 async function togPvOld(id){var b=$("pv_"+id);if(b.innerHTML){var ov=b.querySelector("video");if(ov&&ov.dataset.ou)URL.revokeObjectURL(ov.src);b.innerHTML="";return}var c=clips.find(function(x){return x.id===id});
  if(hasFile(c)){var s=sec(c.tin)||0;
