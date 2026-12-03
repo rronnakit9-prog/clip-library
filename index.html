@@ -79,6 +79,7 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:2px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .pv.tallpv{aspect-ratio:9/16;max-height:70vh;width:auto;margin-left:auto;margin-right:auto;max-width:100%}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:8px 14px;border-radius:99px;font-size:14px;z-index:9;max-width:90vw;text-align:center}
+.code{font:600 13px/1.4 ui-monospace,Consolas,monospace;background:var(--tx);color:var(--bg);border:0;border-radius:6px;padding:1px 8px;margin-bottom:4px;cursor:pointer}
 .thp{display:flex;gap:10px;align-items:center}
 .thp img{width:120px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:var(--th)}
 </style>
@@ -126,7 +127,7 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:2px}
   <div class="f" id="pvbox" hidden></div>
   <div class="f"><label>ชื่อคลิป (เว้นว่างได้ ระบบตั้งให้อัตโนมัติ)</label><div class="row" style="margin:0"><input id="f_title" style="flex:1"><button type="button" onclick="autoTitle(true)">✨ ตั้งชื่อ</button><button type="button" class="p" onclick="aiName()">🤖 AI ดูคลิป</button></div><div class="sub" id="f_msg"></div></div>
   <div class="f"><button type="button" onclick="$('vf').click()">📁 เลือกไฟล์วิดีโอจากเครื่อง (เก็บไฟล์ไว้ในเว็บ ดูและดาวน์โหลดไปตัดต่อได้)</button><input type="file" id="vf" accept="video/*" hidden onchange="pickVideo(this)"></div>
-  <div class="f"><label>รูปปก</label><div class="thp"><img id="f_thimg" alt=""><div class="row" style="margin:0"><button type="button" onclick="$('tf').click()">🖼 เลือกรูป</button><button type="button" onclick="clearThumb()">ลบรูปปก</button></div></div><input type="file" id="tf" accept="image/*" hidden onchange="pickThumb(this)"><div class="sub" id="f_thmsg">YouTube ใช้รูปปกจากคลิปให้อัตโนมัติ</div></div>
+  <div class="f"><label>รูปปก</label><div class="thp"><img id="f_thimg" alt=""><div class="row" style="margin:0"><button type="button" onclick="$('tf').click()">🖼 เลือกรูป</button><button type="button" onclick="clearThumb()">ลบรูปปก</button></div></div><input type="file" id="tf" accept="image/*" hidden onchange="pickThumb(this)"><div class="sub" id="f_thmsg">YouTube ได้รูปปกอัตโนมัติ · Douyin: แคปหน้าจอคลิปแล้วกด Ctrl+V ในหน้านี้ได้เลย</div></div>
 
   <div><label>ความยาวทั้งหมด (mm:ss)</label><input id="f_dur" placeholder="02:30"></div>
   <div><label>สถานะ</label><select id="f_st"><option>ดิบ</option><option>คัดแล้ว</option><option>ใช้แล้ว</option></select></div>
@@ -161,6 +162,12 @@ function esc(s){return String(s||"").replace(/[&<>"]/g,function(c){return{"&":"&
 function allTags(){var t={};clips.forEach(function(c){(c.tags||[]).forEach(function(x){t[x]=1})});return Object.keys(t).sort()}
 function ytId(u){var m=String(u||"").match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/i);return m?m[1]:""}
 function thumbOf(c){if(c.thumb)return c.thumb;var y=ytId(c.file);return y?"https://i.ytimg.com/vi/"+y+"/mqdefault.jpg":""}
+function codeNum(c){var m=/^C(\d+)$/.exec(c&&c.code||"");return m?+m[1]:0}
+function nextCode(){var n=clips.reduce(function(a,c){return Math.max(a,codeNum(c))},0)+1;return"C"+String(n).padStart(4,"0")}
+function ensureCodes(){var ch=[];clips.slice().sort(function(a,b){return(a.created||0)-(b.created||0)}).forEach(function(c){if(!c.code){c.code=nextCode();ch.push(c)}});if(ch.length){persist();ch.forEach(dbSet)}}
+function copyCode(id){var c=clips.find(function(x){return x.id===id});if(!c)return;var t=c.code+" "+c.title;
+ function ok(){toast("คัดลอกรหัส "+c.code+" แล้ว")}
+ try{navigator.clipboard.writeText(t).then(ok,function(){prompt("คัดลอกรหัสนี้",t)})}catch(e){prompt("คัดลอกรหัสนี้",t)}}
 function setView(v){view=v;try{localStorage.setItem(VKEY,v)}catch(e){}render()}
 function render(){
  var ft=$("ft"),cur=ft.value;
@@ -170,7 +177,7 @@ function render(){
  $("v_grid").className=view==="grid"?"on":"";$("v_list").className=view==="list"?"on":"";
  var q=$("q").value.toLowerCase(),fs=$("fs").value,tg=ft.value,so=$("so").value;
  var r=clips.filter(function(c){
-  var hay=(c.title+" "+c.file+" "+(c.tags||[]).join(" ")+" "+c.note).toLowerCase();
+  var hay=((c.code||"")+" "+c.title+" "+c.file+" "+(c.tags||[]).join(" ")+" "+c.note).toLowerCase();
   return(!q||hay.indexOf(q)>=0)&&(!fs||c.st===fs)&&(!tg||(c.tags||[]).indexOf(tg)>=0)});
  r.sort(function(a,b){return so==="rate"?b.rate-a.rate:so==="name"?a.title.localeCompare(b.title,"th"):b.created-a.created});
  $("stat").textContent="ทั้งหมด "+clips.length+" คลิป · แสดง "+r.length;
@@ -180,7 +187,7 @@ function render(){
   '<div class="th" onclick="togPv(\''+c.id+'\')" title="พรีวิว">🎬'+(t?'<img src="'+esc(t)+'" alt="" loading="lazy" onerror="this.remove()">':"")+
    '<span class="play">▶</span>'+(hasFile(c)?'<span class="dur" style="left:5px;right:auto;top:auto">💾 '+mb(c.vsize||0)+'</span>':"")+(c.dur?'<span class="dur">'+esc(c.dur)+'</span>':"")+
    '<input type="checkbox" title="เลือกเข้าตะกร้าตัดต่อ" '+(on?"checked":"")+' onclick="event.stopPropagation()" onchange="tog(\''+c.id+'\')"></div>'+
-  '<div><h3>'+esc(c.title)+'<span class="st '+c.st+'">'+c.st+'</span></h3>'+
+  '<div>'+(c.code?'<button type="button" class="code" onclick="copyCode(\''+c.id+'\')" title="กดเพื่อคัดลอกรหัส">'+esc(c.code)+' 📋</button>':"")+'<h3>'+esc(c.title)+'<span class="st '+c.st+'">'+c.st+'</span></h3>'+
   '<div class="meta">'+(view==="list"&&c.file?(/^https?:/i.test(c.file)?'<a href="'+esc(c.file)+'" target="_blank" rel="noopener" style="color:var(--ac)">'+esc(c.file)+'</a>':esc(c.file))+" · ":"")+(c.tin||c.tout?"ใช้ "+esc(c.tin||"00:00")+"–"+esc(c.tout||c.dur||"")+" · ":"")+(c.date?c.date+" · ":"")+"★".repeat(c.rate)+"☆".repeat(5-c.rate)+'</div>'+
   (c.note?'<div class="meta note" style="margin-top:3px">'+esc(c.note)+'</div>':"")+
   (c.tags||[]).map(function(t){return'<span class="tag" onclick="setTag(\''+esc(t)+'\')">#'+esc(t)+'</span>'}).join("")+'</div>'+
@@ -189,7 +196,7 @@ function render(){
   '<div class="empty">ยังไม่มีคลิป กด “+ เพิ่มคลิป” เพื่อเริ่มต้น</div>';
  var ch=clips.filter(function(c){return sel.has(c.id)});
  $("sc").textContent=ch.length;
- $("sl").innerHTML=ch.length?ch.map(function(c,i){return'<div class="sl"><span>'+(i+1)+". "+esc(c.title)+"</span><span>"+fmt(use(c))+"</span></div>"}).join(""):'<div class="sub">ติ๊กเลือกคลิปที่จะใช้ตัดต่อ</div>';
+ $("sl").innerHTML=ch.length?ch.map(function(c,i){return'<div class="sl"><span>'+(i+1)+". "+(c.code?"<b>"+esc(c.code)+"</b> ":"")+esc(c.title)+"</span><span>"+fmt(use(c))+"</span></div>"}).join(""):'<div class="sub">ติ๊กเลือกคลิปที่จะใช้ตัดต่อ</div>';
  $("tot").textContent=fmt(ch.reduce(function(a,c){return a+use(c)},0));
 }
 function tog(id){sel.has(id)?sel.delete(id):sel.add(id);render()}
@@ -217,7 +224,7 @@ function cleanLink(skip){var el=$("f_file"),m=el.value.match(/https?:\/\/[^\s"'<
     if(d){$("f_file").value=d.full;if(d.title&&!$("f_title").value.trim())$("f_title").value=d.title;$("f_msg").textContent="แปลงลิงก์ย่อเป็นลิงก์เต็มแล้ว";showPv()}
     else $("f_msg").textContent="แปลงลิงก์ย่อไม่สำเร็จ ลองวางลิงก์เต็มแทน"});return}
   if(!skip&&!$("f_title").value.trim())autoTitle(false)}if(!skip){showPv();formThumb()}}
-function fallbackTitle(){return "คลิป #"+(clips.length+1)}
+function fallbackTitle(){return editId?((clips.find(function(x){return x.id===editId})||{}).code||"คลิป"):"คลิป "+nextCode()}
 function embed(u,tin){
  var s=sec(tin)||0,m,y=ytId(u);
  if(!/^https?:\/\//i.test(u))return"";
@@ -319,7 +326,7 @@ async function save(){
  var localFile=null;
  if(curFile&&!ASSETS&&!IN_CLAUDE){localFile=curFile;o.local=true;o.vsize=curFile.size;o.fname=curFile.name;o.vtype=curFile.type||"video/mp4"}
  if(editId){var c=clips.find(function(x){return x.id===editId});if(curThumb===null&&c.file!==o.file)o.thumb="";Object.assign(c,o)}
- else{o.id="c"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);o.created=Date.now();if(!o.thumb)o.thumb="";clips.push(o)}
+ else{o.id="c"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);o.created=Date.now();o.code=nextCode();if(!o.thumb)o.thumb="";clips.push(o)}
  var sc=editId?clips.find(function(x){return x.id===editId}):clips[clips.length-1];
  if(localFile){$("f_msg").textContent="กำลังเก็บไฟล์ในเครื่อง…";try{await idbPut(sc.id,localFile)}catch(e){sc.local=false;alert("เก็บไฟล์ในเบราว์เซอร์ไม่ได้ (พื้นที่อาจเต็ม) จะบันทึกแค่ข้อมูลคลิป")}}
  persist();dbSet(sc);dlg.close();render();
@@ -327,7 +334,7 @@ async function save(){
 function del(id){var c=clips.find(function(x){return x.id===id});if(confirm(c&&c.parts&&c.parts.length?"ลบคลิปนี้และไฟล์วิดีโอที่เก็บไว้? (กู้คืนไม่ได้)":"ลบคลิปนี้?")){if(c&&c.parts&&ASSETS)c.parts.forEach(function(p){ASSETS.delete(p).catch(function(){})});if(c&&c.local)idbDel(c.id);clips=clips.filter(function(c){return c.id!==id});sel.delete(id);persist();dbDel(id);render()}}
 function chosen(){return clips.filter(function(c){return sel.has(c.id)})}
 function copyList(){
- var t=chosen().map(function(c,i){return(i+1)+". "+c.title+" | "+(c.file||"-")+" | "+(c.tin||"00:00")+" - "+(c.tout||c.dur||"")+(c.note?" | "+c.note:"")}).join("\n");
+ var t=chosen().map(function(c,i){return(i+1)+". "+(c.code?c.code+" ":"")+c.title+" | "+(c.file||"-")+" | "+(c.tin||"00:00")+" - "+(c.tout||c.dur||"")+(c.note?" | "+c.note:"")}).join("\n");
  if(!t){alert("ยังไม่ได้เลือกคลิป");return}
  try{navigator.clipboard.writeText(t).then(function(){alert("คัดลอกแล้ว")},function(){prompt("คัดลอกข้อความนี้",t)})}catch(e){prompt("คัดลอกข้อความนี้",t)}
 }
@@ -337,7 +344,7 @@ function dl(name,text,type){
 function exportCSV(){
  var ch=chosen();if(!ch.length){alert("ยังไม่ได้เลือกคลิป");return}
  var q=function(s){return'"'+String(s||"").replace(/"/g,'""')+'"'};
- var rows=[["ลำดับ","ชื่อ","ไฟล์","In","Out","ความยาวที่ใช้","แท็ก","โน้ต"]].concat(ch.map(function(c,i){return[i+1,c.title,c.file,c.tin,c.tout,fmt(use(c)),(c.tags||[]).join(";"),c.note]}));
+ var rows=[["ลำดับ","รหัส","ชื่อ","ไฟล์","In","Out","ความยาวที่ใช้","แท็ก","โน้ต"]].concat(ch.map(function(c,i){return[i+1,c.code||"",c.title,c.file,c.tin,c.tout,fmt(use(c)),(c.tags||[]).join(";"),c.note]}));
  dl("edit-list.csv","﻿"+rows.map(function(r){return r.map(q).join(",")}).join("\n"),"text/csv");
 }
 function exportJSON(){dl("video-library.json",JSON.stringify(clips,null,1),"application/json")}
@@ -345,7 +352,7 @@ $("imp").onchange=function(e){
  var f=e.target.files[0];if(!f)return;var r=new FileReader();
  r.onload=function(){try{var d=JSON.parse(r.result);if(!Array.isArray(d))throw 0;
   var ids={};clips.forEach(function(c){ids[c.id]=1});var n=0;
-  d.forEach(function(c){if(c&&c.title&&!ids[c.id]){clips.push(c);n++}});persist();clips.forEach(dbSet);render();alert("นำเข้า "+n+" คลิป")}catch(x){alert("ไฟล์ไม่ถูกต้อง")}};
+  d.forEach(function(c){if(c&&c.title&&!ids[c.id]){if(c.code&&clips.some(function(x){return x.code===c.code}))delete c.code;clips.push(c);n++}});ensureCodes();persist();clips.forEach(dbSet);render();alert("นำเข้า "+n+" คลิป")}catch(x){alert("ไฟล์ไม่ถูกต้อง")}};
  r.readAsText(f);e.target.value="";
 };
 var DB=null,curFile=null,ASSETS=null,DL=null;
@@ -378,7 +385,10 @@ async function aiName(){
  }catch(e){msg.textContent=(e&&e.code==="not_granted")?"ยังไม่ได้อนุญาตให้ใช้ AI":"AI ทำงานไม่สำเร็จ (ไฟล์อาจเปิดในเบราว์เซอร์ไม่ได้) พิมพ์ชื่อเองได้เลย"}
 }
 if(!IN_CLAUDE){var ab=document.querySelector('button[onclick="aiName()"]');if(ab)ab.hidden=true}
-load();render();
+document.addEventListener("paste",function(e){if(!dlg.open)return;var it=[].slice.call((e.clipboardData||{}).items||[]).find(function(x){return/^image\//.test(x.type)});
+ if(!it)return;e.preventDefault();var f=it.getAsFile(),im=new Image(),u=URL.createObjectURL(f);
+ im.onload=function(){shrink(im,320,function(d){curThumb=d;formThumb();$("f_thmsg").textContent="ตั้งรูปปกจากรูปที่วางแล้ว"});URL.revokeObjectURL(u)};im.src=u});
+load();ensureCodes();render();
 (async function(){try{
  if(!window.claude)return;
  var db=await claude.use("db"),user=await claude.use("user");
@@ -387,7 +397,7 @@ load();render();
  DB=col;
  col.onSnapshot(function(s){var arr=s.docs.map(function(d){return d.data()});
   if(first&&!arr.length&&clips.length){clips.forEach(dbSet)}else{clips=arr}
-  first=false;persist();render();$("sync").textContent="· ☁ ซิงค์ข้ามเครื่องแล้ว"},function(){});
+  first=false;ensureCodes();persist();render();$("sync").textContent="· ☁ ซิงค์ข้ามเครื่องแล้ว"},function(){});
 }catch(e){}})();
 </script>
 </body>
