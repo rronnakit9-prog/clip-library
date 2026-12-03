@@ -40,6 +40,7 @@ button:hover{filter:brightness(.96)}
 .th .dur{position:absolute;right:5px;bottom:5px;background:rgba(0,0,0,.75);color:#fff;font-size:11px;padding:0 5px;border-radius:4px}
 .th .play{position:absolute;inset:0;display:grid;place-content:center;color:#fff;font-size:26px;opacity:0;background:rgba(0,0,0,.25);transition:opacity .15s}
 .th:hover .play{opacity:1}
+.th.playing .play{display:none}
 .thw{position:relative}
 .thw .ck{position:absolute;left:6px;top:6px;margin:0;z-index:3}
 .th.tall{aspect-ratio:9/16}
@@ -192,7 +193,7 @@ function render(){
   var t=thumbOf(c),on=sel.has(c.id);
   return '<div class="clip'+(on?" sel":"")+'">'+
   '<div class="thw"><div class="th'+(dyCover(c)?" tall playing":"")+'" id="th_'+c.id+'" onclick="togPv(\''+c.id+'\')" title="เล่น">'+(dyCover(c)?dyCover(c):'🎬'+(t?'<img src="'+esc(t)+'" alt="" loading="lazy" onerror="this.remove()">':""))+
-   '<span class="play">▶</span>'+(hasFile(c)?'<span class="dur" style="left:5px;right:auto;top:auto">💾 '+mb(c.vsize||0)+'</span>':"")+(c.dur?'<span class="dur">'+esc(c.dur)+'</span>':"")+
+   (dyCover(c)?"":'<span class="play">▶</span>')+(hasFile(c)?'<span class="dur" style="left:5px;right:auto;top:auto">💾 '+mb(c.vsize||0)+'</span>':"")+(c.dur?'<span class="dur">'+esc(c.dur)+'</span>':"")+
    '</div><input type="checkbox" class="ck" title="เลือกเข้าตะกร้าตัดต่อ" '+(on?"checked":"")+' onchange="tog(\''+c.id+'\',this)"></div>'+
   '<div>'+(c.code?'<button type="button" class="code" onclick="copyCode(\''+c.id+'\')" title="กดเพื่อคัดลอกรหัส">'+esc(c.code)+' 📋</button>':"")+'<h3>'+esc(c.title)+'<span class="st '+c.st+'">'+c.st+'</span></h3>'+
   '<div class="meta">'+(view==="list"&&c.file?(/^https?:/i.test(c.file)?'<a href="'+esc(c.file)+'" target="_blank" rel="noopener" style="color:var(--ac)">'+esc(c.file)+'</a>':esc(c.file))+" · ":"")+(c.tin||c.tout?"ใช้ "+esc(c.tin||"00:00")+"–"+esc(c.tout||c.dur||"")+" · ":"")+(c.date?c.date+" · ":"")+"★".repeat(c.rate)+"☆".repeat(5-c.rate)+'</div>'+
