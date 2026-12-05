@@ -400,7 +400,7 @@ async function inboxPull(){if(!fbKey()||ibBusy)return;ibBusy=true;
    var f=new File(bufs,it.name,{type:it.vtype||"video/mp4"}),c=clips.find(function(x){return it.code&&x.code===it.code});
    if(!c){c={title:it.title||it.name,file:it.file||"",dur:"",st:"ดิบ",tin:"",tout:"",tags:[],rate:0,date:"",note:it.note||"",id:it.id.slice(0,12),created:Date.now(),thumb:"",code:it.code};clips.push(c)}
    await idbPut(c.id,f);c.local=true;c.vsize=f.size;c.fname=f.name;c.vtype=f.type;c.pub={st:"รอตรวจ",sent:Date.now()};
-   ensureCodes();persist();dbSet(c);render();renderBoard();
+   ensureCodes();persist();dbSet(c);render();renderBoard();if(!c.thumb)autoThumb(c,f);
    await fbCall("inbox",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({done:it.id})});
    toast("รับคลิป "+c.code+" เข้ารอตรวจแล้ว");
   }catch(e){toast("รับคลิป "+(it.code||it.name)+" ไม่สำเร็จ: "+e.message)}}
@@ -542,6 +542,10 @@ function grabThumb(f){var v=document.createElement("video"),u=URL.createObjectUR
  v.onloadedmetadata=function(){v.currentTime=Math.min(v.duration*.15,5)};
  v.onseeked=function(){shrink(v,320,function(d){if(d){curThumb=d;formThumb();$("f_thmsg").textContent="ได้รูปปกจากไฟล์วิดีโอแล้ว"}URL.revokeObjectURL(u)})};
  v.onerror=function(){URL.revokeObjectURL(u)}}
+function autoThumb(c,f){var v=document.createElement("video"),u=URL.createObjectURL(f);v.muted=true;v.preload="auto";v.src=u; // cover for clips that came in without the form
+ v.onloadedmetadata=function(){v.currentTime=Math.min(v.duration*.15,5)};
+ v.onseeked=function(){shrink(v,320,function(d){if(d){c.thumb=d;persist();dbSet(c);render()}URL.revokeObjectURL(u)})};
+ v.onerror=function(){URL.revokeObjectURL(u)}}
 function pickThumb(inp){var f=inp.files[0];if(!f)return;var im=new Image(),u=URL.createObjectURL(f);
  im.onload=function(){shrink(im,320,function(d){curThumb=d;formThumb();$("f_thmsg").textContent="ตั้งรูปปกแล้ว"});URL.revokeObjectURL(u)};im.src=u;inp.value=""}
 function clearThumb(){curThumb="";formThumb();$("f_thmsg").textContent=ytId($("f_file").value)?"ใช้รูปปกจาก YouTube":"ลบรูปปกแล้ว"}
@@ -671,6 +675,7 @@ document.addEventListener("paste",function(e){if(!dlg.open)return;var it=[].slic
  if(!it)return;e.preventDefault();var f=it.getAsFile(),im=new Image(),u=URL.createObjectURL(f);
  im.onload=function(){shrink(im,320,function(d){curThumb=d;formThumb();$("f_thmsg").textContent="ตั้งรูปปกจากรูปที่วางแล้ว"});URL.revokeObjectURL(u)};im.src=u});
 load();ensureCodes();render();showPage();shopPull();inboxPull();window.addEventListener("focus",inboxPull);
+clips.forEach(function(c){if(c.local&&!c.thumb)idbGet(c.id).then(function(f){if(f)autoThumb(c,f)},function(){})});
 clips.forEach(function(c){if(c.pub&&c.pub.tt&&c.pub.tt.st==="กำลังส่ง")ttWatch(c)});
 (async function(){try{
  if(!window.claude)return;
