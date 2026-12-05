@@ -351,7 +351,7 @@ async function approve(){var mode=$("p_mode").value,slot=$("p_slot").value,
  if(!at){alert("ใส่เวลาโพสต์ก่อน");return}if(pin&&!prod){alert("ใส่ชื่อหรือลิงก์สินค้าที่จะปัก");return}
  var c=byId(pid),fbPage=pages.indexOf("FB")>=0?pgSel("FB").value:"",fb=c.pub.fb||null,where=pin?$("p_where").value:"",tt=c.pub.tt||null,
   fullCap=(pin&&where!=="ลิงก์ใต้คอมเมนต์"?prod+"\n\n":"")+cap,
-  askFb=fbPage&&fbPage!=="-"&&!fb,ttCap=capT?fullCap.slice(0,fullCap.length-cap.length)+capT:fullCap,ttAt=mode==="now"?0:new Date(at).getTime();
+  askFb=fbPage&&fbPage!=="-"&&!fb,ttCap=capT||cap,ttAt=mode==="now"?0:new Date(at).getTime();
  if(pages.indexOf("TT")>=0&&!tt&&IS_MOB)tt={st:"รอคอม",cap:ttCap,at:ttAt}; // TikTok needs the helper on a computer: the computer's open site picks it up (ttRun)
  var ttw=pages.indexOf("TT")>=0&&!tt?window.open("about:blank","_blank"):null; // open now: after the awaits below the browser would block the pop-up
  if(pages.indexOf("TT")>=0&&!tt&&!ttw){alert("เบราว์เซอร์บล็อกหน้าต่างใหม่ กดอนุญาต pop-up ให้เว็บนี้ก่อน");return}
