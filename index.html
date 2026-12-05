@@ -301,7 +301,7 @@ function renderBoard(){if($("board").hidden)return;var now=Date.now();
 async function openPub(id){pid=id;var c=byId(id),p=c.pub;
  $("pt").textContent=(c.code?c.code+" ":"")+c.title;$("p_at").value=p.mode==="pick"?p.at||"":"";$("p_mode").value=p.mode||"now";$("p_slot").value=p.slot||"09";modeUI();$("p_pin").checked=!!p.pin;$("p_prod").value=p.prod||"";$("p_probox").hidden=!p.pin;$("p_where").value=p.where||"ลิงก์บนสุดของแคปชั่น";shopPick(c.code);
  $("p_cap").value=p.cap||"";$("p_capt").value=p.capTT||"";$("p_plat").value=(p.pages||[]).join(",");["FB","TT"].forEach(function(v){pgSel(v).value=(p.pageOf||{})[v]||"-"});pgUI();
- var ro=p.st!=="รอตรวจ";$("p_form").hidden=ro;$("p_sum").innerHTML=ro?pubSum(p):"";$("p_ok").hidden=ro;$("p_ok").textContent="✅ อนุมัติโพสต์";$("p_done").hidden=p.st!=="รอโพสต์";$("p_back").hidden=p.st!=="โพสต์แล้ว";$("p_cancel").hidden=p.st!=="รอโพสต์";$("p_out").hidden=p.st==="รอโพสต์";
+ var ro=p.st!=="รอตรวจ";$("p_form").hidden=ro;$("p_sum").innerHTML=ro?pubSum(p):"";$("p_ok").hidden=ro;$("p_ok").textContent="✅ อนุมัติโพสต์";$("p_done").hidden=p.st!=="รอโพสต์";$("p_back").hidden=true;$("p_cancel").hidden=p.st!=="รอโพสต์";$("p_out").hidden=p.st==="รอโพสต์";
  var b=$("p_pv");pd.showModal();
  if(hasFile(c)){b.innerHTML='<div class="sub">⏬ กำลังโหลดคลิป…</div>';
   try{b.innerHTML='<div class="pv tallpv"><video controls playsinline src="'+URL.createObjectURL(await clipBlob(c))+'"></video></div>'}catch(e){b.innerHTML='<div class="sub">โหลดไฟล์ไม่ได้</div>'}}
@@ -440,7 +440,15 @@ async function ttRun(){if(IS_MOB||ttBusy||!libReady)return;var c=clips.find(func
  ttBusy=true;var q=c.pub.tt;
  try{c.pub.tt={job:await ttPost(c,w,q.cap||"",q.at&&q.at>Date.now()?q.at:0),st:"กำลังส่ง"};setPub(c,c.pub);ttWatch(c)}
  catch(e){w.close();toast("ส่ง TT ไม่สำเร็จ: "+e.message)}ttBusy=false}
-function syncAll(force){return libPull(force).then(inboxPull).then(ttRun)}
+// รอโพสต์ → โพสต์แล้ว once every platform was sent and the post time passed (+2 min); keep only the 10 newest in โพสต์แล้ว (user 2026-12-06)
+// shortcut: goes by the scheduled time, not by asking FB/TikTok whether the post is really live
+function autoPosted(){if(!libReady)return;var now=Date.now();
+ clips.forEach(function(c){var p=c.pub;if(!p||p.st!=="รอโพสต์")return;var pg=p.pages||[];
+  if(pg.indexOf("FB")>=0&&!p.fb)return;if(pg.indexOf("TT")>=0&&!(p.tt&&p.tt.st==="ตั้งเวลาแล้ว"))return;
+  var t=p.fb&&p.fb.at?p.fb.at*1000:new Date(p.at).getTime();if(now<(t||0)+120000)return;
+  p.st="โพสต์แล้ว";p.posted=t||now;setPub(c,p)});
+ clips.filter(function(c){return c.pub&&c.pub.st==="โพสต์แล้ว"}).sort(function(a,b){return(b.pub.posted||0)-(a.pub.posted||0)}).slice(10).forEach(function(c){setPub(c,null)})}
+function syncAll(force){return libPull(force).then(inboxPull).then(ttRun).then(autoPosted)}
 setInterval(function(){if(!IS_MOB)syncAll(true)},60000);
 // review inbox: clips Claude sent from the PC (send_review.py) → stored in this browser, card goes to รอตรวจ
 // shortcut: a clip whose parts expired (7 days) keeps failing on every load; clear it from the Worker if that happens
