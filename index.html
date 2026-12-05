@@ -335,7 +335,7 @@ function delPage(v,i){if(confirm("ลบเพจ "+myPages[v][i]+"?")){myPages[
 renderPages();
 function modeUI(){var m=$("p_mode").value;$("p_slot").hidden=m!=="today";$("p_at").hidden=m!=="pick"}
 function localISO(d){d=new Date(d-d.getTimezoneOffset()*6e4);return d.toISOString().slice(0,16)}
-function slotText(p){return p.mode==="now"?"⚡ โพสด่วน":p.mode==="today"?"📅 "+new Date(p.at).toLocaleDateString("th-TH",{dateStyle:"medium"})+" "+$("p_slot").querySelector('[value="'+p.slot+'"]').textContent:""}
+function slotText(p){return p.mode==="now"?"⚡ โพสด่วน":p.mode==="today"?"📅 "+new Date(p.at).toLocaleDateString("th-TH",{dateStyle:"medium"})+" "+"เวลา "+new Date(p.at).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"})+" น.":""}
 // --- real FB posting through our Cloudflare Worker (github-pages/fb-worker.js)
 var FBW="https://fb-poster.r-ronnakit9.workers.dev/";
 function fbKey(){try{return localStorage.getItem("vidlib-fbkey")||""}catch(e){return""}}
@@ -361,7 +361,7 @@ async function fbPost(c,page,caption,at,comment){ // at: unix seconds; under 10 
  await fbCall("finish?"+pq,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({vid:s.video_id,caption:caption,at:t,comment:comment})});
  return{vid:s.video_id,at:t,page:page}}
 async function approve(){var mode=$("p_mode").value,slot=$("p_slot").value,
- at=mode==="now"?localISO(new Date()):mode==="today"?localISO(new Date()).slice(0,11)+slot+":00":$("p_at").value,pin=$("p_pin").checked,prod=$("p_prod").value.trim(),cap=$("p_cap").value.trim(),capT=$("p_capt").value.trim(),pages=plats();
+ at=mode==="now"?localISO(new Date()):mode==="today"?localISO(new Date()).slice(0,11)+slot+":"+String(7+Math.floor(Math.random()*47)).padStart(2,"0"):$("p_at").value,pin=$("p_pin").checked,prod=$("p_prod").value.trim(),cap=$("p_cap").value.trim(),capT=$("p_capt").value.trim(),pages=plats();
  if(!pages.length){alert("เลือกเพจที่จะโพสต์ก่อน");return}
  if(!at){alert("ใส่เวลาโพสต์ก่อน");return}if(pin&&!prod){alert("ใส่ชื่อหรือลิงก์สินค้าที่จะปัก");return}
  var c=byId(pid),fbPage=pages.indexOf("FB")>=0?pgSel("FB").value:"",fb=c.pub.fb||null,where=pin?$("p_where").value:"",tt=c.pub.tt||null,
