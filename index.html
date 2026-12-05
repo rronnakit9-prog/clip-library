@@ -234,7 +234,7 @@ var KEY="vidlib-v1",VKEY="vidlib-view",clips=[],sel=new Set(),editId=null,view="
 var dlg=document.getElementById("dlg");
 var curThumb=null; // null = unchanged, "" = removed, string = new thumb
 function load(){try{clips=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){clips=[]}try{view=localStorage.getItem(VKEY)||"grid"}catch(e){}}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(clips))}catch(e){alert("บันทึกลงเบราว์เซอร์ไม่ได้ กรุณากด “สำรองข้อมูล”")}autoSave()}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(clips))}catch(e){alert("บันทึกลงเบราว์เซอร์ไม่ได้ กรุณากด “สำรองข้อมูล”")}autoSave();libPush()}
 function $(i){return document.getElementById(i)}
 function sec(s){if(!s)return 0;var p=String(s).split(":").map(Number);if(p.some(isNaN))return 0;return p.reduce(function(a,b){return a*60+b},0)}
 function fmt(n){n=Math.round(n);var h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=n%60,z=function(x){return String(x).padStart(2,"0")};return(h?z(h)+":":"")+z(m)+":"+z(s)}
@@ -283,7 +283,7 @@ var COLS=["รอตรวจ","รอโพสต์","โพสต์แล้
 function byId(id){return clips.find(function(x){return x.id===id})}
 function showPage(){var b=location.hash==="#board",s=location.hash==="#shop";$("board").hidden=!b;$("shop").hidden=!s;document.querySelector("main").hidden=b||s;document.querySelector(".side").hidden=b||s;
  ["n_","n_board","n_shop"].forEach(function(i){$(i).className=i===(b?"n_board":s?"n_shop":"n_")?"p":""});renderBoard();renderShop();if(s)shopPull()}
-function setPub(c,p){if(p)c.pub=p;else delete c.pub;persist();dbSet(c);render()}
+function setPub(c,p){if(p)c.pub=p;else delete c.pub;if(p&&p.st==="โพสต์แล้ว")vDel(c);persist();dbSet(c);render()}
 function sendReview(id){setPub(byId(id),{st:"รอตรวจ",sent:Date.now()});toast("ส่งตรวจแล้ว ดูได้ที่ 📋 บอร์ดโพสต์")}
 function when(at){return new Date(at).toLocaleString("th-TH",{dateStyle:"medium",timeStyle:"short"})}
 function renderBoard(){if($("board").hidden)return;var now=Date.now();
@@ -314,7 +314,7 @@ try{myPages=JSON.parse(localStorage.getItem(PKEY))||myPages}catch(e){}
 function renderPages(){["FB","TT"].forEach(function(v){
  $("pl_"+v).innerHTML=myPages[v].map(function(n,i){return'<div class="sl"><span>'+esc(n)+'</span><button onclick="delPage(\''+v+'\','+i+')">ลบ</button></div>'}).join("")||'<div class="sub">ยังไม่มีเพจ</div>';
  var s=pgSel(v),cur=s.value;s.innerHTML="<option>-</option>"+myPages[v].map(function(n){return"<option>"+esc(n)+"</option>"}).join("");s.value=cur;if(!s.value)s.value="-"})}
-function savePages(){try{localStorage.setItem(PKEY,JSON.stringify(myPages))}catch(e){}renderPages()}
+function savePages(){try{localStorage.setItem(PKEY,JSON.stringify(myPages))}catch(e){}renderPages();libPush()}
 function addPage(v){var el=$("pn_"+v),n=el.value.trim();if(!n)return;if(myPages[v].indexOf(n)<0)myPages[v].push(n);el.value="";savePages()}
 function delPage(v,i){if(confirm("ลบเพจ "+myPages[v][i]+"?")){myPages[v].splice(i,1);savePages()}}
 renderPages();
@@ -392,6 +392,27 @@ function shopLocal(){try{localStorage.setItem(SKEY,JSON.stringify(shop))}catch(e
 function shopPersist(){shopLocal();shopPush()}
 // cross-device sync through the fb-poster Worker (needs the รหัสเชื่อม from ⚙ เพจของเรา); shortcut: last save wins, fine for one editor at a time
 function shopPush(){if(fbKey())fbCall("shop",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({items:shop})}).then(function(){},function(e){toast("ซิงค์สินค้าไม่สำเร็จ: "+e.message)})}
+// --- sync: clip list, board and page names live in the fb-poster Worker (/lib); videos in its KV parts (c.cloud)
+// shortcut: whole list, last writer wins, and KV reads lag ~60 s: edits on two devices within a minute can lose one; move to a Durable Object if that bites
+var libReady=false,libT=null,libAt=0;
+async function libPull(force){if(!fbKey()||(!force&&Date.now()-libAt<90000))return;
+ try{var d=await fbCall("lib"),first=!localStorage.getItem("vidlib-synced");
+  if(Array.isArray(d.clips)){if(first){var ids={};d.clips.forEach(function(x){ids[x.id]=1});clips.forEach(function(x){if(!ids[x.id])d.clips.push(x)})} // first sync on this browser: keep its own clips too
+   clips=d.clips;if(d.pages)myPages=d.pages}
+  libReady=true;try{localStorage.setItem("vidlib-synced","1");localStorage.setItem(KEY,JSON.stringify(clips));localStorage.setItem(PKEY,JSON.stringify(myPages))}catch(e){}
+  ensureCodes();renderPages();render();renderBoard();
+  if(first||!Array.isArray(d.clips))libPush();vUpAll()}catch(e){}}
+function libPush(){if(!libReady)return;libAt=Date.now();clearTimeout(libT);
+ libT=setTimeout(function(){libAt=Date.now();fbCall("lib",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({clips:clips,pages:myPages})}).catch(function(){toast("ซิงค์ไม่สำเร็จ จะลองใหม่ตอนแก้ครั้งหน้า")})},800)}
+var vBusy=false; // upload videos kept only in this browser, so other devices can play and post them
+async function vUpAll(){if(vBusy||!libReady)return;vBusy=true;
+ for(var c of clips.slice()){if(!c.local||c.cloud||(c.pub&&c.pub.st==="โพสต์แล้ว"))continue;
+  try{var b=await idbGet(c.id);if(!b)continue;var key=rid(),P=20*1048576,n=Math.ceil(b.size/P);
+   for(var i=0;i<n;i++)await fbCall("ibput?job="+key+"&part="+i,{method:"POST",body:b.slice(i*P,(i+1)*P)});
+   var cc=byId(c.id);if(cc){cc.cloud={key:key,parts:n};persist()}}catch(e){}}
+ vBusy=false}
+function vDel(c){if(c&&c.cloud){fbCall("ibdel?job="+c.cloud.key+"&parts="+c.cloud.parts,{method:"POST"}).catch(function(){});delete c.cloud}}
+function syncAll(force){return libPull(force).then(inboxPull)}
 // review inbox: clips Claude sent from the PC (send_review.py) → stored in this browser, card goes to รอตรวจ
 // shortcut: a clip whose parts expired (7 days) keeps failing on every load; clear it from the Worker if that happens
 var ibBusy=false;
@@ -401,7 +422,7 @@ async function inboxPull(){if(!fbKey()||ibBusy)return;ibBusy=true;
    var bufs=[];for(var k=0;k<it.parts;k++){var r=await fetch(FBW+"ibpart?job="+it.id+"&part="+k,{headers:{"x-key":fbKey()}});if(!r.ok)throw new Error("part "+k);bufs.push(await r.blob())}
    var f=new File(bufs,it.name,{type:it.vtype||"video/mp4"}),c=clips.find(function(x){return it.code&&x.code===it.code});
    if(!c){c={title:it.title||it.name,file:it.file||"",dur:"",st:"ดิบ",tin:"",tout:"",tags:[],rate:0,date:"",note:it.note||"",id:it.id.slice(0,12),created:Date.now(),thumb:"",code:it.code};clips.push(c)}
-   await idbPut(c.id,f);c.local=true;c.vsize=f.size;c.fname=f.name;c.vtype=f.type;c.pub={st:"รอตรวจ",sent:Date.now(),cap:it.cap||(c.pub&&c.pub.cap)||"",capTT:it.cap?it.capTT||"":(c.pub&&c.pub.capTT)||""};
+   await idbPut(c.id,f);c.local=true;c.vsize=f.size;c.fname=f.name;c.vtype=f.type;if(c.cloud&&c.cloud.key!==it.id)vDel(c);c.cloud={key:it.id,parts:it.parts};c.pub={st:"รอตรวจ",sent:Date.now(),cap:it.cap||(c.pub&&c.pub.cap)||"",capTT:it.cap?it.capTT||"":(c.pub&&c.pub.capTT)||""};
    ensureCodes();persist();dbSet(c);render();renderBoard();if(!c.thumb)autoThumb(c,f);
    await fbCall("inbox",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({done:it.id})});
    toast("รับคลิป "+c.code+" เข้ารอตรวจแล้ว");
@@ -503,7 +524,7 @@ async function togPv(id){ // play right inside the card's cover area
  var s=sec(c.tin)||0,msg=function(m){t.innerHTML='<div class="sub" style="color:#ddd;font-size:13px;padding:8px;text-align:center">'+m+'</div>'+X};
  t.style.background="#000";
  if(hasFile(c)){
-  if(!c.local&&c.parts.length===1){t.innerHTML='<video controls autoplay playsinline src="/_blob/'+c.parts[0]+(s?"#t="+s:"")+'"></video>'+X;return}
+  if(!c.local&&c.parts&&c.parts.length===1){t.innerHTML='<video controls autoplay playsinline src="/_blob/'+c.parts[0]+(s?"#t="+s:"")+'"></video>'+X;return}
   msg("⏬ กำลังโหลดคลิป…");
   try{var bl=await clipBlob(c),u=URL.createObjectURL(bl);t.innerHTML='<video controls autoplay playsinline data-ou="1" src="'+u+(s?"#t="+s:"")+'"></video>'+X}
   catch(e){msg(c.local?"ไฟล์นี้เก็บไว้ในเครื่องอื่น หรือถูกล้างไปแล้ว":"โหลดไฟล์ไม่ได้")}return}
@@ -513,7 +534,7 @@ async function togPv(id){ // play right inside the card's cover area
 function stopPv(id){var t=$("th_"+id);if(t){var v=t.querySelector("video[data-ou]");if(v)URL.revokeObjectURL(v.src)}render()}
 async function togPvOld(id){var b=$("pv_"+id);if(b.innerHTML){var ov=b.querySelector("video");if(ov&&ov.dataset.ou)URL.revokeObjectURL(ov.src);b.innerHTML="";return}var c=clips.find(function(x){return x.id===id});
  if(hasFile(c)){var s=sec(c.tin)||0;
-  if(!c.local&&c.parts.length===1){b.innerHTML='<div class="pv"><video controls playsinline preload="metadata" src="/_blob/'+c.parts[0]+(s?"#t="+s:"")+'"></video></div>';return}
+  if(!c.local&&c.parts&&c.parts.length===1){b.innerHTML='<div class="pv"><video controls playsinline preload="metadata" src="/_blob/'+c.parts[0]+(s?"#t="+s:"")+'"></video></div>';return}
   b.innerHTML='<div class="pv"><div class="sub">⏬ กำลังโหลดคลิป ('+mb(c.vsize||0)+')…</div></div>';
   try{var bl=await clipBlob(c),u=URL.createObjectURL(bl);b.innerHTML='<div class="pv"><video controls playsinline data-ou="1" src="'+u+(s?"#t="+s:"")+'"></video></div>'}
   catch(e){b.innerHTML='<div class="pv"><div class="sub">'+(c.local?"ไฟล์นี้เก็บไว้ในเครื่องอื่น หรือถูกล้างไปแล้ว":"โหลดไฟล์ไม่ได้")+'</div></div>'}return}
@@ -572,9 +593,11 @@ async function uploadVideo(f){ // returns {parts,vsize,fname} or null
   return{parts:parts,vsize:f.size,fname:f.name,vtype:type}
  }catch(e){parts.forEach(function(id){ASSETS.delete(id).catch(function(){})});
   alert("เก็บไฟล์ไม่สำเร็จ"+(e&&e.code==="quota_or_state"?" (พื้นที่เต็ม)":e&&e.code==="unsupported_type"?" (รองรับเฉพาะ mp4/webm/mov)":"")+"\nจะบันทึกแค่ข้อมูลคลิป");return null}}
-function hasFile(c){return!!(c.local||(c.parts&&c.parts.length))}
+function hasFile(c){return!!(c.local||c.cloud||(c.parts&&c.parts.length))}
 async function clipBlob(c){
- if(c.local){var lb=await idbGet(c.id);if(!lb)throw new Error("missing");return lb}
+ if(c.local||c.cloud){var lb=await idbGet(c.id).catch(function(){return null});if(lb)return lb;if(!c.cloud)throw new Error("missing")
+  var bs=[];for(var i=0;i<c.cloud.parts;i++){var r=await fetch(FBW+"ibpart?job="+c.cloud.key+"&part="+i,{headers:{"x-key":fbKey()}});if(!r.ok)throw new Error("missing");bs.push(await r.blob())}
+  var f=new File(bs,c.fname||"clip.mp4",{type:c.vtype||"video/mp4"});idbPut(c.id,f).catch(function(){});return f}
  if(!c.parts||!c.parts.length)return null;
  var bs=[];for(var i=0;i<c.parts.length;i++){var r=await fetch("/_blob/"+c.parts[i]);if(!r.ok)throw new Error("missing");bs.push(await r.blob())}
  return new Blob(bs,{type:c.vtype||"video/mp4"})}
@@ -602,7 +625,7 @@ async function save(){
  if(localFile){$("f_msg").textContent="กำลังเก็บไฟล์ในเครื่อง…";try{await idbPut(sc.id,localFile)}catch(e){sc.local=false;alert("เก็บไฟล์ในเบราว์เซอร์ไม่ได้ (พื้นที่อาจเต็ม) จะบันทึกแค่ข้อมูลคลิป")}}
  persist();dbSet(sc);dlg.close();render();
 }
-function del(id){var c=clips.find(function(x){return x.id===id});if(confirm(c&&c.parts&&c.parts.length?"ลบคลิปนี้และไฟล์วิดีโอที่เก็บไว้? (กู้คืนไม่ได้)":"ลบคลิปนี้?")){if(c&&c.parts&&ASSETS)c.parts.forEach(function(p){ASSETS.delete(p).catch(function(){})});if(c&&c.local)idbDel(c.id);clips=clips.filter(function(c){return c.id!==id});sel.delete(id);persist();dbDel(id);render()}}
+function del(id){var c=clips.find(function(x){return x.id===id});if(confirm(c&&c.parts&&c.parts.length?"ลบคลิปนี้และไฟล์วิดีโอที่เก็บไว้? (กู้คืนไม่ได้)":"ลบคลิปนี้?")){if(c&&c.parts&&ASSETS)c.parts.forEach(function(p){ASSETS.delete(p).catch(function(){})});if(c&&c.local)idbDel(c.id);vDel(c);clips=clips.filter(function(c){return c.id!==id});sel.delete(id);persist();dbDel(id);render()}}
 function chosen(){return clips.filter(function(c){return sel.has(c.id)})}
 function copyList(){
  var t=chosen().map(function(c,i){return(i+1)+". "+(c.code?c.code+" ":"")+c.title+" | "+(c.file||"-")+" | "+(c.tin||"00:00")+" - "+(c.tout||c.dur||"")+(c.note?" | "+c.note:"")}).join("\n");
@@ -676,7 +699,7 @@ if(!IN_CLAUDE){var ab=document.querySelector('button[onclick="aiName()"]');if(ab
 document.addEventListener("paste",function(e){if(!dlg.open)return;var it=[].slice.call((e.clipboardData||{}).items||[]).find(function(x){return/^image\//.test(x.type)});
  if(!it)return;e.preventDefault();var f=it.getAsFile(),im=new Image(),u=URL.createObjectURL(f);
  im.onload=function(){shrink(im,320,function(d){curThumb=d;formThumb();$("f_thmsg").textContent="ตั้งรูปปกจากรูปที่วางแล้ว"});URL.revokeObjectURL(u)};im.src=u});
-load();ensureCodes();render();showPage();shopPull();inboxPull();window.addEventListener("focus",inboxPull);
+load();ensureCodes();render();showPage();shopPull();syncAll(true);window.addEventListener("focus",function(){syncAll()});
 clips.forEach(function(c){if(c.local&&!c.thumb)idbGet(c.id).then(function(f){if(f)autoThumb(c,f)},function(){})});
 clips.forEach(function(c){if(c.pub&&c.pub.tt&&c.pub.tt.st==="กำลังส่ง")ttWatch(c)});
 (async function(){try{
