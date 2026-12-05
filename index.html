@@ -390,6 +390,21 @@ function shopLocal(){try{localStorage.setItem(SKEY,JSON.stringify(shop))}catch(e
 function shopPersist(){shopLocal();shopPush()}
 // cross-device sync through the fb-poster Worker (needs the รหัสเชื่อม from ⚙ เพจของเรา); shortcut: last save wins, fine for one editor at a time
 function shopPush(){if(fbKey())fbCall("shop",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({items:shop})}).then(function(){},function(e){toast("ซิงค์สินค้าไม่สำเร็จ: "+e.message)})}
+// review inbox: clips Claude sent from the PC (send_review.py) → stored in this browser, card goes to รอตรวจ
+// shortcut: a clip whose parts expired (7 days) keeps failing on every load; clear it from the Worker if that happens
+var ibBusy=false;
+async function inboxPull(){if(!fbKey()||ibBusy)return;ibBusy=true;
+ try{var d=await fbCall("inbox");
+  for(var it of d.items||[]){try{
+   var bufs=[];for(var k=0;k<it.parts;k++){var r=await fetch(FBW+"ibpart?job="+it.id+"&part="+k,{headers:{"x-key":fbKey()}});if(!r.ok)throw new Error("part "+k);bufs.push(await r.blob())}
+   var f=new File(bufs,it.name,{type:it.vtype||"video/mp4"}),c=clips.find(function(x){return it.code&&x.code===it.code});
+   if(!c){c={title:it.title||it.name,file:it.file||"",dur:"",st:"ดิบ",tin:"",tout:"",tags:[],rate:0,date:"",note:it.note||"",id:it.id.slice(0,12),created:Date.now(),thumb:"",code:it.code};clips.push(c)}
+   await idbPut(c.id,f);c.local=true;c.vsize=f.size;c.fname=f.name;c.vtype=f.type;c.pub={st:"รอตรวจ",sent:Date.now()};
+   ensureCodes();persist();dbSet(c);render();renderBoard();
+   await fbCall("inbox",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({done:it.id})});
+   toast("รับคลิป "+c.code+" เข้ารอตรวจแล้ว");
+  }catch(e){toast("รับคลิป "+(it.code||it.name)+" ไม่สำเร็จ: "+e.message)}}
+ }catch(e){}ibBusy=false}
 async function shopPull(){if(!fbKey())return;try{var d=await fbCall("shop");if(Array.isArray(d.items)){shop=d.items;shopLocal()}else shopPush()}catch(e){}}
 function renderShop(){if($("shop").hidden)return;
  $("shopList").innerHTML=shop.map(function(p,i){return'<div class="sp">'+(p.img?'<img src="'+esc(p.img)+'" alt="" loading="lazy">':"")+'<b>'+esc(p.name)+'</b>'+
@@ -655,7 +670,7 @@ if(!IN_CLAUDE){var ab=document.querySelector('button[onclick="aiName()"]');if(ab
 document.addEventListener("paste",function(e){if(!dlg.open)return;var it=[].slice.call((e.clipboardData||{}).items||[]).find(function(x){return/^image\//.test(x.type)});
  if(!it)return;e.preventDefault();var f=it.getAsFile(),im=new Image(),u=URL.createObjectURL(f);
  im.onload=function(){shrink(im,320,function(d){curThumb=d;formThumb();$("f_thmsg").textContent="ตั้งรูปปกจากรูปที่วางแล้ว"});URL.revokeObjectURL(u)};im.src=u});
-load();ensureCodes();render();showPage();shopPull();
+load();ensureCodes();render();showPage();shopPull();inboxPull();window.addEventListener("focus",inboxPull);
 clips.forEach(function(c){if(c.pub&&c.pub.tt&&c.pub.tt.st==="กำลังส่ง")ttWatch(c)});
 (async function(){try{
  if(!window.claude)return;
