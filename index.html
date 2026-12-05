@@ -67,8 +67,9 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--ac)}
 #list.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
 #list.grid .clip{grid-template-columns:1fr;margin:0;gap:8px;padding:8px;align-content:start}
 #list.grid .clip h3{font-size:15px}
-#list.grid .acts{flex-direction:row;grid-column:auto}
-#list.grid .acts button{flex:1}
+#list.grid .th{aspect-ratio:9/16}
+#list.grid .acts{flex-direction:row;flex-wrap:wrap;grid-column:auto}
+#list.grid .acts button{flex:1 1 auto;white-space:nowrap}
 #list.grid .note{display:none}
 #list.grid .empty{grid-column:1/-1}
 @media(max-width:480px){#list.grid{grid-template-columns:1fr 1fr;gap:8px}#list.grid .acts button{padding:4px 4px;font-size:12px}#list.grid .meta{font-size:12px}}
