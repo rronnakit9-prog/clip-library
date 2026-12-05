@@ -100,15 +100,30 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:2px}
 .pc img,.pc .ph{width:54px;aspect-ratio:9/16;object-fit:cover;border-radius:6px;background:var(--th);flex:none;display:grid;place-content:center}
 .pc b{display:block;word-break:break-word}
 .due{color:var(--ac);font-weight:600}
+/* shopee products */
+#shop{grid-column:1/-1}
+/* left menu: vertical on desktop, a top row on phones */
+.nav{position:fixed;left:0;top:0;bottom:0;width:180px;box-sizing:border-box;background:var(--card);border-right:1px solid var(--bd);padding:16px 10px;display:flex;flex-direction:column;gap:8px;z-index:5}
+.nav button{width:100%;text-align:left;white-space:nowrap}
+body{padding-left:180px}
+@media(max-width:700px){.nav{position:sticky;bottom:auto;width:auto;flex-direction:row;border-right:0;border-bottom:1px solid var(--bd);padding:8px;overflow-x:auto}.nav button{width:auto;white-space:nowrap}body{padding-left:0}}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:12px}
+.sp{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:8px}
+.sp img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:var(--th)}
+.sp b{display:block;word-break:break-word;margin-top:4px}
 </style>
 </head>
 <body>
+<nav class="nav" aria-label="เมนูหลัก">
+ <button id="n_" onclick="location.hash=''">🎬 คลังคลิป</button>
+ <button id="n_board" onclick="location.hash='#board'">📋 บอร์ดโพสต์</button>
+ <button id="n_shop" onclick="location.hash='#shop'">🛒 สินค้า Shopee</button>
+</nav>
 <div class="wrap">
 <header>
  <div><h1>🎬 คลังคลิปวิดีโอ</h1><div class="sub"><span id="stat"></span> <span id="sync"></span></div></div>
  <div class="row" style="margin:0">
   <button onclick="renderPages();pgd.showModal()" title="รายชื่อเพจที่ใช้โพสต์">⚙ เพจของเรา</button>
-  <button id="bBtn" onclick="location.hash=location.hash==='#board'?'':'#board'">📋 บอร์ดโพสต์</button>
   <button class="p" onclick="openForm()">+ เพิ่มคลิป</button>
   <button onclick="exportJSON()">สำรองข้อมูล</button>
   <button id="autoBtn" onclick="pickAuto()" title="บันทึกไฟล์สำรองให้เองทุกครั้งที่แก้ (Chrome/Edge)">สำรองอัตโนมัติ: ปิด</button>
@@ -128,6 +143,20 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:2px}
  <div id="list"></div>
 </main>
 <section id="board" class="board" hidden><div class="col" id="col0"></div><div class="col" id="col1"></div><div class="col" id="col2"></div></section>
+<section id="shop" hidden>
+ <div class="col" style="min-height:0">
+  <h2 id="s_h">➕ เพิ่มสินค้า</h2>
+  <div class="fg">
+   <div class="f"><label>ลิงก์ค่าคอม (https://s.shopee.co.th/…)</label><input id="s_link"></div>
+   <div class="f"><label>ชื่อสินค้า</label><input id="s_name"></div>
+   <div><label>ราคา (บาท)</label><input id="s_price"></div>
+   <div><label>รหัสคลิป (เช่น C0002)</label><input id="s_code"></div>
+   <div class="f"><label>ลิงก์รูปสินค้า (เว้นว่างได้)</label><input id="s_img"></div>
+  </div>
+  <div class="row"><button class="p" onclick="shopSave()">บันทึก</button><button onclick="shopForm()">ล้างฟอร์ม</button><button onclick="dl('shopee-products.json',JSON.stringify(shop,null,1),'application/json')">สำรองสินค้า</button><button onclick="$('imp').click()">นำเข้าสินค้า</button></div>
+ </div>
+ <div id="shopList" class="sgrid"></div>
+</section>
 
 <aside class="side">
  <h2>🎞 ตะกร้าตัดต่อ (<span id="sc">0</span>)</h2>
@@ -159,7 +188,7 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:2px}
   <div class="f"><label>เวลาโพสต์ (ระบบจะเตือนเมื่อถึงเวลา)</label><select id="p_mode" onchange="modeUI()"><option value="now">⚡ โพสด่วนทันที</option><option value="today">📅 โพสวันนี้ (เลือกช่วงเวลา)</option><option value="pick">🕒 เลือกวันเวลาเอง</option></select>
    <select id="p_slot" style="margin-top:6px"><option value="09">09:00–10:00</option><option value="12">12:00–13:00</option><option value="17">17:00–18:00</option><option value="19">19:00–20:00</option></select>
    <input type="datetime-local" id="p_at" style="margin-top:6px"></div>
-  <div class="f"><label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--tx)"><input type="checkbox" id="p_pin" onchange="$('p_probox').hidden=!this.checked"> ปักตะกร้าสินค้า</label><div id="p_probox"><input id="p_prod" placeholder="ชื่อสินค้า / ลิงก์สินค้า">
+  <div class="f"><label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--tx)"><input type="checkbox" id="p_pin" onchange="$('p_probox').hidden=!this.checked"> ปักตะกร้าสินค้า</label><div id="p_probox"><select id="p_shop" onchange="shopUse()" style="margin-bottom:6px"></select><input id="p_prod" placeholder="ชื่อสินค้า / ลิงก์สินค้า">
    <select id="p_where" style="margin-top:6px"><option>ลิงก์บนสุดของแคปชั่น</option><option>ลิงก์ใต้คอมเมนต์</option><option>ทั้งสองที่</option></select></div></div>
  </div>
  <div class="row">
@@ -250,8 +279,8 @@ var resolving={};
 // --- post board: c.pub = {st:"รอตรวจ"|"รอโพสต์"|"โพสต์แล้ว", at, pin, prod}
 var COLS=["รอตรวจ","รอโพสต์","โพสต์แล้ว"],pid=null,pd=$("pd");
 function byId(id){return clips.find(function(x){return x.id===id})}
-function showPage(){var b=location.hash==="#board";$("board").hidden=!b;document.querySelector("main").hidden=b;document.querySelector(".side").hidden=b;
- $("bBtn").textContent=b?"← กลับคลัง":"📋 บอร์ดโพสต์";renderBoard()}
+function showPage(){var b=location.hash==="#board",s=location.hash==="#shop";$("board").hidden=!b;$("shop").hidden=!s;document.querySelector("main").hidden=b||s;document.querySelector(".side").hidden=b||s;
+ ["n_","n_board","n_shop"].forEach(function(i){$(i).className=i===(b?"n_board":s?"n_shop":"n_")?"p":""});renderBoard();renderShop();if(s)shopPull()}
 function setPub(c,p){if(p)c.pub=p;else delete c.pub;persist();dbSet(c);render()}
 function sendReview(id){setPub(byId(id),{st:"รอตรวจ",sent:Date.now()});toast("ส่งตรวจแล้ว ดูได้ที่ 📋 บอร์ดโพสต์")}
 function when(at){return new Date(at).toLocaleString("th-TH",{dateStyle:"medium",timeStyle:"short"})}
@@ -262,10 +291,11 @@ function renderBoard(){if($("board").hidden)return;var now=Date.now();
    return'<div class="pc" onclick="openPub(\''+c.id+'\')">'+(t?'<img src="'+esc(t)+'" alt="">':'<span class="ph">🎬</span>')+'<div><b>'+esc(c.code||"")+" "+esc(c.title)+'</b>'+
     (p.at&&i>0?'<div class="meta'+(due?" due":"")+'">'+(due?"⏰ ถึงเวลาโพสต์! ":"⏰ ")+(slotText(p)||when(p.at))+"</div>":"")+
     (p.fb?'<div class="meta" style="color:var(--ok)">✅ FB '+(p.fb.at?"ตั้งเวลาใน FB แล้ว":"โพสต์แล้ว")+"</div>":"")+
+    (p.tt?'<div class="meta" style="color:'+(p.tt.st==="ผิดพลาด"?"var(--ac)":"var(--ok)")+'">'+(p.tt.st==="ตั้งเวลาแล้ว"?"✅ TT ส่งเข้า TikTok แล้ว":p.tt.st==="กำลังส่ง"?"⏳ TT กำลังส่ง…":"❌ TT: "+esc(p.tt.err||"ไม่สำเร็จ"))+"</div>":"")+
     (p.pages&&p.pages.length?'<div class="meta">📣 '+esc(p.pages.map(function(v){return v+" ("+((p.pageOf||{})[v]||"-")+")"}).join(", "))+"</div>":"")+
     (p.pin?'<div class="meta">📌 '+esc(p.prod)+(p.where?" · "+esc(p.where):"")+"</div>":"")+"</div></div>"}).join("")||'<div class="sub">ว่าง</div>')})}
 async function openPub(id){pid=id;var c=byId(id),p=c.pub;
- $("pt").textContent=(c.code?c.code+" ":"")+c.title;$("p_at").value=p.mode==="pick"?p.at||"":"";$("p_mode").value=p.mode||"now";$("p_slot").value=p.slot||"09";modeUI();$("p_pin").checked=!!p.pin;$("p_prod").value=p.prod||"";$("p_probox").hidden=!p.pin;$("p_where").value=p.where||"ลิงก์บนสุดของแคปชั่น";
+ $("pt").textContent=(c.code?c.code+" ":"")+c.title;$("p_at").value=p.mode==="pick"?p.at||"":"";$("p_mode").value=p.mode||"now";$("p_slot").value=p.slot||"09";modeUI();$("p_pin").checked=!!p.pin;$("p_prod").value=p.prod||"";$("p_probox").hidden=!p.pin;$("p_where").value=p.where||"ลิงก์บนสุดของแคปชั่น";shopPick(c.code);
  $("p_cap").value=p.cap||"";$("p_plat").value=(p.pages||[]).join(",");["FB","TT"].forEach(function(v){pgSel(v).value=(p.pageOf||{})[v]||"-"});pgUI();
  $("p_ok").hidden=p.st==="โพสต์แล้ว";$("p_ok").textContent=p.st==="รอตรวจ"?"✅ อนุมัติโพสต์":"💾 บันทึก";$("p_done").hidden=p.st!=="รอโพสต์";$("p_back").hidden=p.st==="รอตรวจ";
  var b=$("p_pv");pd.showModal();
@@ -314,18 +344,67 @@ async function approve(){var mode=$("p_mode").value,slot=$("p_slot").value,
  at=mode==="now"?localISO(new Date()):mode==="today"?localISO(new Date()).slice(0,11)+slot+":00":$("p_at").value,pin=$("p_pin").checked,prod=$("p_prod").value.trim(),cap=$("p_cap").value.trim(),pages=plats();
  if(!pages.length){alert("เลือกเพจที่จะโพสต์ก่อน");return}
  if(!at){alert("ใส่เวลาโพสต์ก่อน");return}if(pin&&!prod){alert("ใส่ชื่อหรือลิงก์สินค้าที่จะปัก");return}
- var c=byId(pid),fbPage=pages.indexOf("FB")>=0?pgSel("FB").value:"",fb=c.pub.fb||null,where=pin?$("p_where").value:"";
+ var c=byId(pid),fbPage=pages.indexOf("FB")>=0?pgSel("FB").value:"",fb=c.pub.fb||null,where=pin?$("p_where").value:"",tt=c.pub.tt||null,
+  fullCap=(pin&&where!=="ลิงก์ใต้คอมเมนต์"?prod+"\n\n":"")+cap,
+  ttw=pages.indexOf("TT")>=0&&!tt?window.open("about:blank","_blank"):null; // open now: after the awaits below the browser would block the pop-up
+ if(pages.indexOf("TT")>=0&&!tt&&!ttw){alert("เบราว์เซอร์บล็อกหน้าต่างใหม่ กดอนุญาต pop-up ให้เว็บนี้ก่อน");return}
+ if(ttw)ttw.document.write("<p style='font:20px sans-serif;padding:20px'>⏳ กำลังเตรียมคลิปส่ง TikTok…</p>");
  if(fbPage&&fbPage!=="-"&&!fb){ // already-sent clips are not sent again
-  if(!confirm("โพสต์ลงเพจ FB \""+fbPage+"\" จริง?"))return;
+  if(!confirm("โพสต์ลงเพจ FB \""+fbPage+"\" จริง?")){if(ttw)ttw.close();return}
   $("p_ok").disabled=true;
-  try{fb=await fbPost(c,fbPage,(pin&&where!=="ลิงก์ใต้คอมเมนต์"?prod+"\n\n":"")+cap,new Date(at)/1000,pin&&where!=="ลิงก์บนสุดของแคปชั่น"?prod:"")}
-  catch(e){alert("โพสต์ FB ไม่สำเร็จ: "+e.message);return}
+  try{fb=await fbPost(c,fbPage,fullCap,new Date(at)/1000,pin&&where!=="ลิงก์บนสุดของแคปชั่น"?prod:"")}
+  catch(e){if(ttw)ttw.close();alert("โพสต์ FB ไม่สำเร็จ: "+e.message);return}
+  finally{$("p_ok").disabled=false}}
+ if(ttw){$("p_ok").disabled=true;
+  try{tt={job:await ttPost(c,ttw,fullCap,mode==="now"?0:new Date(at).getTime()),st:"กำลังส่ง"}}
+  catch(e){ttw.close();alert("ส่งคลิปให้ TikTok ไม่สำเร็จ: "+e.message);if(!fb)return}
   finally{$("p_ok").disabled=false}}
  var done=fb&&!fb.at&&pages.length===1; // FB only and published now
  if(done)c.pub.posted=Date.now();
- setPub(c,Object.assign(c.pub,{fb:fb,st:done?"โพสต์แล้ว":"รอโพสต์",at:at,mode:mode,slot:mode==="today"?slot:"",pin:pin,prod:pin?prod:"",where:where,cap:cap,pages:pages,pageOf:pages.reduce(function(o,v){o[v]=pgSel(v).value;return o},{})}));pd.close();toast("อนุมัติแล้ว "+(slotText(c.pub)||"โพสต์ "+when(at)))}
+ setPub(c,Object.assign(c.pub,{fb:fb,tt:tt,st:done?"โพสต์แล้ว":"รอโพสต์",at:at,mode:mode,slot:mode==="today"?slot:"",pin:pin,prod:pin?prod:"",where:where,cap:cap,pages:pages,pageOf:pages.reduce(function(o,v){o[v]=pgSel(v).value;return o},{})}));pd.close();toast("อนุมัติแล้ว "+(slotText(c.pub)||"โพสต์ "+when(at)));if(tt)ttWatch(c)}
+// --- TikTok: park the clip in the Worker, the Tampermonkey helper (tt-helper.user.js) in the opened tab does the rest
+function rid(){return Array.from(crypto.getRandomValues(new Uint8Array(24)),function(b){return(b%36).toString(36)}).join("")}
+async function ttPost(c,w,caption,at){ // at: ms, 0 = post now
+ var b=await clipBlob(c).catch(function(){return null});if(!b)throw new Error("คลิปนี้ไม่มีไฟล์ในเว็บ (ต้องอัปไฟล์คลิปก่อน)");
+ var job=rid(),P=20*1048576,n=Math.ceil(b.size/P);
+ for(var i=0;i<n;i++){toast("⏫ ส่งคลิปให้ TikTok "+Math.round(i/n*100)+"%");await fbCall("ttput?job="+job+"&part="+i,{method:"POST",body:b.slice(i*P,(i+1)*P)})}
+ // shortcut: one line only, the helper cannot type line breaks in TikTok's editor
+ await fbCall("ttmeta?job="+job,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:(c.code||"clip")+".mp4",size:b.size,parts:n,caption:caption.replace(/\s*\n+\s*/g," "),at:at})});
+ w.location.href="https://www.tiktok.com/tiktokstudio/upload?cljob="+job;
+ return job}
+async function ttWatch(c){var j=c.pub&&c.pub.tt;if(!j)return;
+ for(var k=0;k<200&&j.st==="กำลังส่ง";k++){await new Promise(function(r){setTimeout(r,5000)});
+  try{var m=await fbCall("ttjob?job="+j.job);if(m.status!=="waiting"){j.st=m.status==="done"?"ตั้งเวลาแล้ว":"ผิดพลาด";j.err=m.error||"";setPub(c,c.pub);toast(j.st==="ตั้งเวลาแล้ว"?"✅ TikTok เสร็จแล้ว":"❌ TikTok: "+j.err)}}
+  catch(e){if(/ไม่พบงาน/.test(e.message)){j.st="ผิดพลาด";j.err="งานหมดอายุ";setPub(c,c.pub)}}}}
 function pubMove(st){var c=byId(pid);c.pub.st=st;if(st==="โพสต์แล้ว")c.pub.posted=Date.now();setPub(c,c.pub);pd.close()}
 function unsend(){if(confirm("เอาคลิปนี้ออกจากบอร์ดโพสต์?")){setPub(byId(pid),null);pd.close()}}
+// --- Shopee products page (#shop): affiliate links to pick in the approve dialog (this browser only)
+var SKEY="vidlib-shop",shop=null,sEdit=null,SIMG="https://down-th.img.susercontent.com/file/";
+try{shop=JSON.parse(localStorage.getItem(SKEY))}catch(e){}
+if(!Array.isArray(shop))shop=[ // first run: products found for C0002
+ {id:"s1",name:"กำไลลูกปัดไม้แท้ ทรงถังโบราณ 11x12 มม.",price:"99",code:"C0002",link:"https://s.shopee.co.th/5VXR7RU8zn",img:SIMG+"th-11134207-81zte-mtnkivot9szu29_tn"},
+ {id:"s2",name:"กำไลไม้ธรรมชาติ ลูกปัดทรงถัง 7 สี",price:"99",code:"C0002",link:"https://s.shopee.co.th/7fbvhQLtbE",img:SIMG+"th-11134207-81ztd-mtqjsc3cglc8b7_tn"},
+ {id:"s3",name:"กำไลไม้ธรรมชาติทรงถัง 7 ชนิดไม้",price:"99",code:"C0002",link:"https://s.shopee.co.th/7pvLtjLGGH",img:SIMG+"vn-11134201-81ztc-mtyqemzrm4n5a8_tn"},
+ {id:"s4",name:"สร้อยข้อมือลูกปัดไม้พีช (ไม้ท้อแท้)",price:"",code:"C0002",link:"https://s.shopee.co.th/7Kz5IoNAHC",img:SIMG+"th-11134207-7r98o-m0162iv9dup52a_tn"}];
+function shopLocal(){try{localStorage.setItem(SKEY,JSON.stringify(shop))}catch(e){alert("บันทึกสินค้าไม่ได้ กด “สำรองสินค้า”")}renderShop()}
+function shopPersist(){shopLocal();shopPush()}
+// cross-device sync through the fb-poster Worker (needs the รหัสเชื่อม from ⚙ เพจของเรา); shortcut: last save wins, fine for one editor at a time
+function shopPush(){if(fbKey())fbCall("shop",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({items:shop})}).then(function(){},function(e){toast("ซิงค์สินค้าไม่สำเร็จ: "+e.message)})}
+async function shopPull(){if(!fbKey())return;try{var d=await fbCall("shop");if(Array.isArray(d.items)){shop=d.items;shopLocal()}else shopPush()}catch(e){}}
+function renderShop(){if($("shop").hidden)return;
+ $("shopList").innerHTML=shop.map(function(p,i){return'<div class="sp">'+(p.img?'<img src="'+esc(p.img)+'" alt="" loading="lazy">':"")+'<b>'+esc(p.name)+'</b>'+
+  '<div class="meta">'+(p.price?"฿"+esc(p.price)+" · ":"")+(p.code?"🎬 "+esc(p.code):"")+'</div><div class="meta" style="word-break:break-all">'+esc(p.link)+'</div>'+
+  '<div class="row"><button onclick="copyLink(shop['+i+'].link)">📋 ลิงก์</button><button onclick="shopForm('+i+')">แก้ไข</button><button onclick="shopDel('+i+')">ลบ</button></div></div>'}).join("")||'<div class="sub">ยังไม่มีสินค้า</div>'}
+function shopForm(i){var p=i==null?{}:shop[i];sEdit=i==null?null:p.id;$("s_h").textContent=i==null?"➕ เพิ่มสินค้า":"✏ แก้ไขสินค้า";
+ ["link","name","price","code","img"].forEach(function(k){$("s_"+k).value=p[k]||""});if(i!=null)scrollTo(0,0)}
+function shopSave(){var p={};["link","name","price","code","img"].forEach(function(k){p[k]=$("s_"+k).value.trim()});p.code=p.code.toUpperCase();
+ if(!/^https?:\/\//i.test(p.link)){alert("ใส่ลิงก์ค่าคอม (https://s.shopee.co.th/…)");return}if(!p.name)p.name=p.link;
+ var o=shop.find(function(x){return x.id===sEdit});if(o)Object.assign(o,p);else{p.id=rid();shop.unshift(p)}
+ shopPersist();shopForm();toast("บันทึกสินค้าแล้ว")}
+function shopDel(i){if(confirm("ลบสินค้า "+shop[i].name+"?")){shop.splice(i,1);shopPersist()}}
+function shopPick(code){var r=shop.map(function(p,i){return{p:p,i:i,m:!!code&&p.code===code}}).sort(function(a,b){return b.m-a.m});
+ $("p_shop").innerHTML='<option value="">🛒 เลือกสินค้าจากหน้าสินค้า Shopee…</option>'+r.map(function(x){return'<option value="'+x.i+'">'+(x.m?"★ ":"")+esc(x.p.name)+(x.p.price?" ฿"+esc(x.p.price):"")+"</option>"}).join("")}
+function shopUse(){var p=shop[$("p_shop").value];if(p)$("p_prod").value="🛒 "+p.name+" 👉 "+p.link}
 window.addEventListener("hashchange",showPage);setInterval(renderBoard,30000);
 function dyId(u){var m=String(u||"").match(/(?:douyin\.com\/(?:video|note)\/|iesdouyin\.com\/share\/video\/|[?&]modal_id=)(\d{8,})/i);return m?m[1]:""}
 function dyCover(c){if(IN_CLAUDE||c.thumb||hasFile(c))return"";var v=dyId(c.file);return v?'<iframe class="dy" src="https://open.douyin.com/player/video?vid='+v+'&autoplay=0" loading="lazy" scrolling="no" allowfullscreen allow="autoplay;fullscreen;encrypted-media" referrerpolicy="unsafe-url"></iframe>':""}
@@ -537,6 +616,8 @@ idbGet("__bak").then(function(h){if(h&&h.createWritable){BAK=h;autoLabel("เป
 $("imp").onchange=function(e){
  var f=e.target.files[0];if(!f)return;var r=new FileReader();
  r.onload=function(){try{var d=JSON.parse(r.result);if(!Array.isArray(d))throw 0;
+  if(d.length&&d[0]&&d[0].link&&!d[0].title){var have={},k=0;shop.forEach(function(p){have[p.link]=1}); // shopee-products.json
+   d.forEach(function(p){if(p&&/^https?:/i.test(p.link)&&!have[p.link]){p.id=p.id||rid();shop.push(p);k++}});shopPersist();alert("นำเข้า "+k+" สินค้า");return}
   var ids={};clips.forEach(function(c){ids[c.id]=1});var n=0;
   d.forEach(function(c){if(c&&c.title&&!ids[c.id]){if(c.code&&clips.some(function(x){return x.code===c.code}))delete c.code;clips.push(c);n++}});ensureCodes();persist();clips.forEach(dbSet);render();alert("นำเข้า "+n+" คลิป")}catch(x){alert("ไฟล์ไม่ถูกต้อง")}};
  r.readAsText(f);e.target.value="";
@@ -574,7 +655,8 @@ if(!IN_CLAUDE){var ab=document.querySelector('button[onclick="aiName()"]');if(ab
 document.addEventListener("paste",function(e){if(!dlg.open)return;var it=[].slice.call((e.clipboardData||{}).items||[]).find(function(x){return/^image\//.test(x.type)});
  if(!it)return;e.preventDefault();var f=it.getAsFile(),im=new Image(),u=URL.createObjectURL(f);
  im.onload=function(){shrink(im,320,function(d){curThumb=d;formThumb();$("f_thmsg").textContent="ตั้งรูปปกจากรูปที่วางแล้ว"});URL.revokeObjectURL(u)};im.src=u});
-load();ensureCodes();render();showPage();
+load();ensureCodes();render();showPage();shopPull();
+clips.forEach(function(c){if(c.pub&&c.pub.tt&&c.pub.tt.st==="กำลังส่ง")ttWatch(c)});
 (async function(){try{
  if(!window.claude)return;
  var db=await claude.use("db"),user=await claude.use("user");
