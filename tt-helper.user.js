@@ -1,0 +1,90 @@
+// ==UserScript==
+// @name         คลังคลิป → TikTok (ตั้งเวลาโพสต์อัตโนมัติ)
+// @namespace    clip-library
+// @version      1.0
+// @description  Fills TikTok Studio with a clip parked by the clip library (fb-poster Worker), then schedules or posts it.
+// @match        https://www.tiktok.com/tiktokstudio/upload*
+// @grant        GM_xmlhttpRequest
+// @connect      fb-poster.r-ronnakit9.workers.dev
+// @run-at       document-idle
+// @updateURL    https://rronnakit9-prog.github.io/clip-library/tt-helper.user.js
+// @downloadURL  https://rronnakit9-prog.github.io/clip-library/tt-helper.user.js
+// ==/UserScript==
+(async function () {
+  const W = "https://fb-poster.r-ronnakit9.workers.dev/";
+  const m = (location.search + location.hash).match(/cljob=([a-z0-9]+)/);
+  const job = (m && m[1]) || sessionStorage.getItem("cljob");
+  if (!job) return;
+  sessionStorage.setItem("cljob", job); // TikTok may rewrite the URL while loading
+
+  const S = ms => new Promise(r => setTimeout(r, ms));
+  const req = (path, type, body) => new Promise((res, rej) => GM_xmlhttpRequest({
+    method: body ? "POST" : "GET", url: W + path, responseType: type, data: body,
+    headers: body ? { "content-type": "application/json" } : {},
+    onload: r => (r.status < 300 ? res(r.response) : rej(new Error("HTTP " + r.status))),
+    onerror: () => rej(new Error("ต่อเน็ตไม่ได้")) }));
+  const until = async (fn, ms, what) => { for (let t = 0; t < ms; t += 500) { const v = fn(); if (v) return v; await S(500); } throw new Error("รอนานเกินไป: " + what); };
+  const banner = msg => { let b = document.getElementById("cl-banner"); if (!b) { b = document.createElement("div"); b.id = "cl-banner"; b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:2147483647;background:#d9482b;color:#fff;font:600 16px sans-serif;padding:10px;text-align:center"; document.body.appendChild(b); } b.textContent = "คลังคลิป → TikTok: " + msg; };
+  const finish = (ok, error) => { sessionStorage.removeItem("cljob"); return req("ttdone?job=" + job, "json", JSON.stringify({ ok, error: error || "" })).catch(() => {}); };
+  const z = n => String(n).padStart(2, "0");
+  const item = (kind, n) => [...document.querySelectorAll(".TimePicker__item")].find(x => new RegExp("^" + kind + " 0?" + n + "$").test(x.getAttribute("aria-label") || ""));
+
+  try {
+    banner("กำลังโหลดคลิป… อย่าเพิ่งปิดแท็บนี้");
+    const meta = await req("ttjob?job=" + job, "json");
+    if (!meta || meta.status !== "waiting") { sessionStorage.removeItem("cljob"); banner("งานนี้ทำไปแล้ว ปิดแท็บนี้ได้"); return; }
+    const parts = [];
+    for (let i = 0; i < meta.parts; i++) { banner("กำลังโหลดคลิป " + Math.round(i / meta.parts * 100) + "%"); parts.push(await req("ttpart?job=" + job + "&part=" + i, "arraybuffer")); }
+
+    const inp = await until(() => document.querySelector('input[type=file][accept^="video"]'), 30000, "ช่องอัปคลิป");
+    const dt = new DataTransfer();
+    dt.items.add(new File(parts, meta.name, { type: "video/mp4" }));
+    inp.files = dt.files;
+    inp.dispatchEvent(new Event("change", { bubbles: true }));
+    banner("กำลังอัปคลิปขึ้น TikTok…");
+    await until(() => /Uploaded/.test(document.body.innerText) && document.querySelector(".public-DraftEditor-content"), 900000, "อัปคลิป");
+    await S(1000);
+
+    const ed = document.querySelector(".public-DraftEditor-content");
+    ed.focus(); document.execCommand("selectAll"); await S(200);
+    document.execCommand("insertText", false, meta.caption || " "); // one line only: fake Enter/Escape keys crash TikTok's editor
+    await S(800);
+
+    const later = meta.at && meta.at > Date.now() + 16 * 60000; // TikTok needs 15+ min ahead; otherwise post now
+    if (later) {
+      banner("กำลังตั้งเวลา…");
+      const at = new Date(meta.at);
+      document.querySelector("input[value=schedule]").click(); await S(800);
+      const [dp, tp] = document.querySelectorAll(".schedule-picker [role=combobox]");
+      dp.click(); await S(600);
+      const re = new RegExp(at.toLocaleString("en-US", { month: "long" }) + " " + at.getDate() + "(st|nd|rd|th), " + at.getFullYear());
+      let day;
+      for (let k = 0; k < 3; k++) {
+        day = [...document.querySelectorAll(".DatePicker__day")].find(b => re.test(b.getAttribute("aria-label") || ""));
+        if (day) break;
+        document.querySelector('.DatePicker__nav[aria-label="Next month"]').click(); await S(500);
+      }
+      if (!day || day.disabled) throw new Error("TikTok ตั้งเวลาวันนี้ไม่ได้ (ล่วงหน้าได้ไม่เกิน 10 วัน)");
+      day.click(); await S(500);
+      tp.click(); await S(600);
+      const h = item("Hours", at.getHours()), mi = item("Minutes", z(Math.floor(at.getMinutes() / 5) * 5)); // TikTok has 5-minute steps
+      if (!h || !mi) throw new Error("เลือกเวลาใน TikTok ไม่ได้");
+      h.click(); await S(300); mi.click(); await S(400);
+      document.body.click(); await S(500);
+    }
+
+    const go = [...document.querySelectorAll("button")].find(b => b.textContent.trim() === (later ? "Schedule" : "Post"));
+    if (!go) throw new Error("หาปุ่ม " + (later ? "Schedule" : "Post") + " ไม่เจอ");
+    go.click(); await S(1500);
+    const now = [...document.querySelectorAll("button")].find(b => b.textContent.trim() === "Post now"); // "still checking" dialog: keeps the schedule
+    if (now) now.click();
+    await until(() => /\/tiktokstudio\/content/.test(location.pathname), 180000, "TikTok ยืนยันโพสต์");
+    await finish(true);
+    banner("✅ " + (later ? "ตั้งเวลาโพสต์แล้ว" : "โพสต์แล้ว") + " ปิดแท็บนี้ได้");
+    await S(2000);
+    window.close();
+  } catch (e) {
+    banner("❌ " + e.message);
+    await finish(false, e.message);
+  }
+})();
