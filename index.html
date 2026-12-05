@@ -348,11 +348,12 @@ async function approve(){var mode=$("p_mode").value,slot=$("p_slot").value,
  if(!at){alert("ใส่เวลาโพสต์ก่อน");return}if(pin&&!prod){alert("ใส่ชื่อหรือลิงก์สินค้าที่จะปัก");return}
  var c=byId(pid),fbPage=pages.indexOf("FB")>=0?pgSel("FB").value:"",fb=c.pub.fb||null,where=pin?$("p_where").value:"",tt=c.pub.tt||null,
   fullCap=(pin&&where!=="ลิงก์ใต้คอมเมนต์"?prod+"\n\n":"")+cap,
-  ttw=pages.indexOf("TT")>=0&&!tt?window.open("about:blank","_blank"):null; // open now: after the awaits below the browser would block the pop-up
+  askFb=fbPage&&fbPage!=="-"&&!fb;
+ if(askFb&&!confirm("โพสต์ลงเพจ FB \""+fbPage+"\" จริง?"))return; // ask before the TT pop-up: a confirm in a background tab is auto-cancelled
+ var ttw=pages.indexOf("TT")>=0&&!tt?window.open("about:blank","_blank"):null; // open now: after the awaits below the browser would block the pop-up
  if(pages.indexOf("TT")>=0&&!tt&&!ttw){alert("เบราว์เซอร์บล็อกหน้าต่างใหม่ กดอนุญาต pop-up ให้เว็บนี้ก่อน");return}
  if(ttw)ttw.document.write("<p style='font:20px sans-serif;padding:20px'>⏳ กำลังเตรียมคลิปส่ง TikTok…</p>");
- if(fbPage&&fbPage!=="-"&&!fb){ // already-sent clips are not sent again
-  if(!confirm("โพสต์ลงเพจ FB \""+fbPage+"\" จริง?")){if(ttw)ttw.close();return}
+ if(askFb){ // already-sent clips are not sent again
   $("p_ok").disabled=true;
   try{fb=await fbPost(c,fbPage,fullCap,new Date(at)/1000,pin&&where!=="ลิงก์บนสุดของแคปชั่น"?prod:"")}
   catch(e){if(ttw)ttw.close();alert("โพสต์ FB ไม่สำเร็จ: "+e.message);return}
