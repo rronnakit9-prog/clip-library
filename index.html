@@ -397,7 +397,8 @@ function shopPush(){if(fbKey())fbCall("shop",{method:"POST",headers:{"content-ty
 var libReady=false,libT=null,libAt=0;
 async function libPull(force){if(!fbKey()||(!force&&Date.now()-libAt<90000))return;
  try{var d=await fbCall("lib"),first=!localStorage.getItem("vidlib-synced");
-  if(Array.isArray(d.clips)){if(first){var ids={};d.clips.forEach(function(x){ids[x.id]=1});clips.forEach(function(x){if(!ids[x.id])d.clips.push(x)})} // first sync on this browser: keep its own clips too
+  if(Array.isArray(d.clips)){if(first){var ids={};d.clips.forEach(function(x){ids[x.id]=1});clips.forEach(function(x){if(!ids[x.id])d.clips.push(x)});
+    if(d.pages)["FB","TT"].forEach(function(v){(myPages[v]||[]).forEach(function(n){if(d.pages[v].indexOf(n)<0)d.pages[v].push(n)})})} // first sync on this browser: keep its own clips too
    clips=d.clips;if(d.pages)myPages=d.pages}
   libReady=true;try{localStorage.setItem("vidlib-synced","1");localStorage.setItem(KEY,JSON.stringify(clips));localStorage.setItem(PKEY,JSON.stringify(myPages))}catch(e){}
   ensureCodes();renderPages();render();renderBoard();
