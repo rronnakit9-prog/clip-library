@@ -400,7 +400,7 @@ async function inboxPull(){if(!fbKey()||ibBusy)return;ibBusy=true;
    var bufs=[];for(var k=0;k<it.parts;k++){var r=await fetch(FBW+"ibpart?job="+it.id+"&part="+k,{headers:{"x-key":fbKey()}});if(!r.ok)throw new Error("part "+k);bufs.push(await r.blob())}
    var f=new File(bufs,it.name,{type:it.vtype||"video/mp4"}),c=clips.find(function(x){return it.code&&x.code===it.code});
    if(!c){c={title:it.title||it.name,file:it.file||"",dur:"",st:"ดิบ",tin:"",tout:"",tags:[],rate:0,date:"",note:it.note||"",id:it.id.slice(0,12),created:Date.now(),thumb:"",code:it.code};clips.push(c)}
-   await idbPut(c.id,f);c.local=true;c.vsize=f.size;c.fname=f.name;c.vtype=f.type;c.pub={st:"รอตรวจ",sent:Date.now(),cap:it.cap||(c.pub&&c.pub.cap)||"",capTT:it.capTT||(c.pub&&c.pub.capTT)||""};
+   await idbPut(c.id,f);c.local=true;c.vsize=f.size;c.fname=f.name;c.vtype=f.type;c.pub={st:"รอตรวจ",sent:Date.now(),cap:it.cap||(c.pub&&c.pub.cap)||"",capTT:it.cap?it.capTT||"":(c.pub&&c.pub.capTT)||""};
    ensureCodes();persist();dbSet(c);render();renderBoard();if(!c.thumb)autoThumb(c,f);
    await fbCall("inbox",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({done:it.id})});
    toast("รับคลิป "+c.code+" เข้ารอตรวจแล้ว");
