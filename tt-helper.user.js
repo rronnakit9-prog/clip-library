@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         คลังคลิป → TikTok (ตั้งเวลาโพสต์อัตโนมัติ)
 // @namespace    clip-library
-// @version      1.0
+// @version      1.1
 // @description  Fills TikTok Studio with a clip parked by the clip library (fb-poster Worker), then schedules or posts it.
 // @match        https://www.tiktok.com/tiktokstudio/upload*
 // @grant        GM_xmlhttpRequest
@@ -49,6 +49,15 @@
     ed.focus(); document.execCommand("selectAll"); await S(200);
     document.execCommand("insertText", false, meta.caption || " "); // one line only: fake Enter/Escape keys crash TikTok's editor
     await S(800);
+    // TikTok's hashtag box sometimes doubles the tags: if the text is off, retype the words then each tag; post anyway (user 2026-12-06)
+    const flat = t => t.replace(/\s+/g, " ").trim();
+    if (meta.caption && flat(ed.innerText) !== flat(meta.caption)) {
+      ed.focus(); document.execCommand("selectAll"); document.execCommand("delete"); await S(300);
+      const words = meta.caption.split(/\s(?=#)/);
+      document.execCommand("insertText", false, words[0] + " "); await S(300);
+      for (const tag of words.slice(1)) { document.execCommand("insertText", false, tag + " "); await S(600); }
+      document.body.click(); await S(500);
+    }
 
     const later = meta.at && meta.at > Date.now() + 16 * 60000; // TikTok needs 15+ min ahead; otherwise post now
     if (later) {
