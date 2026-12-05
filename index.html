@@ -185,6 +185,7 @@ body{padding-left:180px}
    <div id="pg_FB" style="margin-top:6px"><label>เพจ FB</label><select><option>-</option></select></div>
    <div id="pg_TT" style="margin-top:6px"><label>เพจ TT</label><select><option>-</option></select></div></div>
   <div class="f"><label>แคปชั่น + แฮชแท็ก</label><textarea id="p_cap" rows="4" placeholder="เขียนแคปชั่น #แฮชแท็ก"></textarea></div>
+  <div class="f"><label>แคปชั่น TT (สั้น · เว้นว่าง = ใช้แคปชั่นด้านบน)</label><textarea id="p_capt" rows="2" placeholder="แคปชั่นสั้นสำหรับ TikTok #แฮชแท็ก"></textarea></div>
   <div class="f"><label>เวลาโพสต์ (ระบบจะเตือนเมื่อถึงเวลา)</label><select id="p_mode" onchange="modeUI()"><option value="now">⚡ โพสด่วนทันที</option><option value="today">📅 โพสวันนี้ (เลือกช่วงเวลา)</option><option value="pick">🕒 เลือกวันเวลาเอง</option></select>
    <select id="p_slot" style="margin-top:6px"><option value="09">09:00–10:00</option><option value="12">12:00–13:00</option><option value="17">17:00–18:00</option><option value="19">19:00–20:00</option></select>
    <input type="datetime-local" id="p_at" style="margin-top:6px"></div>
@@ -296,7 +297,7 @@ function renderBoard(){if($("board").hidden)return;var now=Date.now();
     (p.pin?'<div class="meta">📌 '+esc(p.prod)+(p.where?" · "+esc(p.where):"")+"</div>":"")+"</div></div>"}).join("")||'<div class="sub">ว่าง</div>')})}
 async function openPub(id){pid=id;var c=byId(id),p=c.pub;
  $("pt").textContent=(c.code?c.code+" ":"")+c.title;$("p_at").value=p.mode==="pick"?p.at||"":"";$("p_mode").value=p.mode||"now";$("p_slot").value=p.slot||"09";modeUI();$("p_pin").checked=!!p.pin;$("p_prod").value=p.prod||"";$("p_probox").hidden=!p.pin;$("p_where").value=p.where||"ลิงก์บนสุดของแคปชั่น";shopPick(c.code);
- $("p_cap").value=p.cap||"";$("p_plat").value=(p.pages||[]).join(",");["FB","TT"].forEach(function(v){pgSel(v).value=(p.pageOf||{})[v]||"-"});pgUI();
+ $("p_cap").value=p.cap||"";$("p_capt").value=p.capTT||"";$("p_plat").value=(p.pages||[]).join(",");["FB","TT"].forEach(function(v){pgSel(v).value=(p.pageOf||{})[v]||"-"});pgUI();
  $("p_ok").hidden=p.st==="โพสต์แล้ว";$("p_ok").textContent=p.st==="รอตรวจ"?"✅ อนุมัติโพสต์":"💾 บันทึก";$("p_done").hidden=p.st!=="รอโพสต์";$("p_back").hidden=p.st==="รอตรวจ";
  var b=$("p_pv");pd.showModal();
  if(hasFile(c)){b.innerHTML='<div class="sub">⏬ กำลังโหลดคลิป…</div>';
@@ -341,7 +342,7 @@ async function fbPost(c,page,caption,at,comment){ // at: unix seconds; under 10 
  await fbCall("finish?"+pq,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({vid:s.video_id,caption:caption,at:t,comment:comment})});
  return{vid:s.video_id,at:t,page:page}}
 async function approve(){var mode=$("p_mode").value,slot=$("p_slot").value,
- at=mode==="now"?localISO(new Date()):mode==="today"?localISO(new Date()).slice(0,11)+slot+":00":$("p_at").value,pin=$("p_pin").checked,prod=$("p_prod").value.trim(),cap=$("p_cap").value.trim(),pages=plats();
+ at=mode==="now"?localISO(new Date()):mode==="today"?localISO(new Date()).slice(0,11)+slot+":00":$("p_at").value,pin=$("p_pin").checked,prod=$("p_prod").value.trim(),cap=$("p_cap").value.trim(),capT=$("p_capt").value.trim(),pages=plats();
  if(!pages.length){alert("เลือกเพจที่จะโพสต์ก่อน");return}
  if(!at){alert("ใส่เวลาโพสต์ก่อน");return}if(pin&&!prod){alert("ใส่ชื่อหรือลิงก์สินค้าที่จะปัก");return}
  var c=byId(pid),fbPage=pages.indexOf("FB")>=0?pgSel("FB").value:"",fb=c.pub.fb||null,where=pin?$("p_where").value:"",tt=c.pub.tt||null,
@@ -356,12 +357,12 @@ async function approve(){var mode=$("p_mode").value,slot=$("p_slot").value,
   catch(e){if(ttw)ttw.close();alert("โพสต์ FB ไม่สำเร็จ: "+e.message);return}
   finally{$("p_ok").disabled=false}}
  if(ttw){$("p_ok").disabled=true;
-  try{tt={job:await ttPost(c,ttw,fullCap,mode==="now"?0:new Date(at).getTime()),st:"กำลังส่ง"}}
+  try{tt={job:await ttPost(c,ttw,capT?fullCap.slice(0,fullCap.length-cap.length)+capT:fullCap,mode==="now"?0:new Date(at).getTime()),st:"กำลังส่ง"}}
   catch(e){ttw.close();alert("ส่งคลิปให้ TikTok ไม่สำเร็จ: "+e.message);if(!fb)return}
   finally{$("p_ok").disabled=false}}
  var done=fb&&!fb.at&&pages.length===1; // FB only and published now
  if(done)c.pub.posted=Date.now();
- setPub(c,Object.assign(c.pub,{fb:fb,tt:tt,st:done?"โพสต์แล้ว":"รอโพสต์",at:at,mode:mode,slot:mode==="today"?slot:"",pin:pin,prod:pin?prod:"",where:where,cap:cap,pages:pages,pageOf:pages.reduce(function(o,v){o[v]=pgSel(v).value;return o},{})}));pd.close();toast("อนุมัติแล้ว "+(slotText(c.pub)||"โพสต์ "+when(at)));if(tt)ttWatch(c)}
+ setPub(c,Object.assign(c.pub,{fb:fb,tt:tt,st:done?"โพสต์แล้ว":"รอโพสต์",at:at,mode:mode,slot:mode==="today"?slot:"",pin:pin,prod:pin?prod:"",where:where,cap:cap,capTT:capT,pages:pages,pageOf:pages.reduce(function(o,v){o[v]=pgSel(v).value;return o},{})}));pd.close();toast("อนุมัติแล้ว "+(slotText(c.pub)||"โพสต์ "+when(at)));if(tt)ttWatch(c)}
 // --- TikTok: park the clip in the Worker, the Tampermonkey helper (tt-helper.user.js) in the opened tab does the rest
 function rid(){return Array.from(crypto.getRandomValues(new Uint8Array(24)),function(b){return(b%36).toString(36)}).join("")}
 async function ttPost(c,w,caption,at){ // at: ms, 0 = post now
@@ -399,7 +400,7 @@ async function inboxPull(){if(!fbKey()||ibBusy)return;ibBusy=true;
    var bufs=[];for(var k=0;k<it.parts;k++){var r=await fetch(FBW+"ibpart?job="+it.id+"&part="+k,{headers:{"x-key":fbKey()}});if(!r.ok)throw new Error("part "+k);bufs.push(await r.blob())}
    var f=new File(bufs,it.name,{type:it.vtype||"video/mp4"}),c=clips.find(function(x){return it.code&&x.code===it.code});
    if(!c){c={title:it.title||it.name,file:it.file||"",dur:"",st:"ดิบ",tin:"",tout:"",tags:[],rate:0,date:"",note:it.note||"",id:it.id.slice(0,12),created:Date.now(),thumb:"",code:it.code};clips.push(c)}
-   await idbPut(c.id,f);c.local=true;c.vsize=f.size;c.fname=f.name;c.vtype=f.type;c.pub={st:"รอตรวจ",sent:Date.now(),cap:it.cap||(c.pub&&c.pub.cap)||""};
+   await idbPut(c.id,f);c.local=true;c.vsize=f.size;c.fname=f.name;c.vtype=f.type;c.pub={st:"รอตรวจ",sent:Date.now(),cap:it.cap||(c.pub&&c.pub.cap)||"",capTT:it.capTT||(c.pub&&c.pub.capTT)||""};
    ensureCodes();persist();dbSet(c);render();renderBoard();if(!c.thumb)autoThumb(c,f);
    await fbCall("inbox",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({done:it.id})});
    toast("รับคลิป "+c.code+" เข้ารอตรวจแล้ว");
