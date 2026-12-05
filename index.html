@@ -181,7 +181,8 @@ body{padding-left:180px}
 <dialog id="pd">
  <h2 id="pt" style="margin-top:0"></h2>
  <div id="p_pv"></div>
- <div class="fg" style="margin-top:10px">
+ <div id="p_sum"></div>
+ <div class="fg" id="p_form" style="margin-top:10px">
   <div class="f"><label>โพสต์ลงเพจ</label><select id="p_plat" onchange="pgUI()"><option value="">– เลือก –</option><option value="FB">FB</option><option value="TT">TT</option><option value="FB,TT">FB + TT</option></select>
    <div id="pg_FB" style="margin-top:6px"><label>เพจ FB</label><select><option>-</option></select></div>
    <div id="pg_TT" style="margin-top:6px"><label>เพจ TT</label><select><option>-</option></select></div></div>
@@ -197,7 +198,8 @@ body{padding-left:180px}
   <button class="p" id="p_ok" onclick="approve()">✅ อนุมัติโพสต์</button>
   <button id="p_done" onclick="pubMove('โพสต์แล้ว')">✔ โพสต์แล้ว</button>
   <button id="p_back" onclick="pubMove('รอตรวจ')">↩ กลับไปรอตรวจ</button>
-  <button onclick="unsend()">เอาออกจากบอร์ด</button>
+  <button id="p_cancel" onclick="pubCancel()">✖ ยกเลิกการลงคลิป</button>
+  <button id="p_out" onclick="unsend()">เอาออกจากบอร์ด</button>
   <button onclick="pd.close()">ปิด</button>
  </div>
 </dialog>
@@ -299,12 +301,24 @@ function renderBoard(){if($("board").hidden)return;var now=Date.now();
 async function openPub(id){pid=id;var c=byId(id),p=c.pub;
  $("pt").textContent=(c.code?c.code+" ":"")+c.title;$("p_at").value=p.mode==="pick"?p.at||"":"";$("p_mode").value=p.mode||"now";$("p_slot").value=p.slot||"09";modeUI();$("p_pin").checked=!!p.pin;$("p_prod").value=p.prod||"";$("p_probox").hidden=!p.pin;$("p_where").value=p.where||"ลิงก์บนสุดของแคปชั่น";shopPick(c.code);
  $("p_cap").value=p.cap||"";$("p_capt").value=p.capTT||"";$("p_plat").value=(p.pages||[]).join(",");["FB","TT"].forEach(function(v){pgSel(v).value=(p.pageOf||{})[v]||"-"});pgUI();
- $("p_ok").hidden=p.st==="โพสต์แล้ว";$("p_ok").textContent=p.st==="รอตรวจ"?"✅ อนุมัติโพสต์":"💾 บันทึก";$("p_done").hidden=p.st!=="รอโพสต์";$("p_back").hidden=p.st==="รอตรวจ";
+ var ro=p.st!=="รอตรวจ";$("p_form").hidden=ro;$("p_sum").innerHTML=ro?pubSum(p):"";$("p_ok").hidden=ro;$("p_ok").textContent="✅ อนุมัติโพสต์";$("p_done").hidden=p.st!=="รอโพสต์";$("p_back").hidden=p.st!=="โพสต์แล้ว";$("p_cancel").hidden=p.st!=="รอโพสต์";$("p_out").hidden=p.st==="รอโพสต์";
  var b=$("p_pv");pd.showModal();
  if(hasFile(c)){b.innerHTML='<div class="sub">⏬ กำลังโหลดคลิป…</div>';
   try{b.innerHTML='<div class="pv tallpv"><video controls playsinline src="'+URL.createObjectURL(await clipBlob(c))+'"></video></div>'}catch(e){b.innerHTML='<div class="sub">โหลดไฟล์ไม่ได้</div>'}}
  else{var h=embed(c.file,c.tin);b.innerHTML=h?pvWrap(h):"";fitDy()}}
 pd.addEventListener("close",function(){var v=$("p_pv").querySelector("video");if(v&&v.src.indexOf("blob:")===0)URL.revokeObjectURL(v.src);$("p_pv").innerHTML=""});
+// read-only summary once approved (user 2026-12-06: no editing in รอโพสต์, only links + summary + cancel)
+function pubSum(p){var pg=p.pageOf||{},row=function(k,v){return v?'<div class="f"><label>'+k+'</label><div>'+v+'</div></div>':""},a=function(u,t){return'<a href="'+u+'" target="_blank" rel="noopener">'+t+'</a>'};
+ var fb=p.fb?esc(pg.FB||p.fb.page||"")+" · "+(p.fb.at?"ตั้งเวลาแล้ว":"โพสต์แล้ว")+"<br>"+a("https://www.facebook.com/reel/"+encodeURIComponent(p.fb.vid),"🔗 เปิดโพสต์ FB")+' <span class="sub">(ตั้งเวลาไว้ จะเปิดได้หลังคลิปขึ้น)</span>':"",
+  tt=p.tt?esc(pg.TT||"")+" · "+esc(p.tt.st==="ตั้งเวลาแล้ว"?"ส่งเข้า TikTok แล้ว":p.tt.st==="รอคอม"?"รอคอมโพสต์":p.tt.st==="กำลังส่ง"?"กำลังส่ง":"ผิดพลาด: "+(p.tt.err||""))+"<br>"+a("https://www.tiktok.com/tiktokstudio/content","🔗 เปิดรายการโพสต์ใน TikTok Studio"):"";
+ return'<div class="fg" style="margin-top:10px">'+row("เวลาโพสต์",esc(slotText(p)||when(p.at)))+row("FB",fb)+row("TT",tt)+row("แคปชั่น",esc(p.cap||"").replace(/\n/g,"<br>"))+(p.capTT?row("แคปชั่น TT",esc(p.capTT)):"")+(p.pin?row("สินค้า",esc(p.prod)+" · "+esc(p.where||"")):"")+"</div>"}
+async function pubCancel(){var c=byId(pid),p=c.pub;if(!confirm("ยกเลิกการลงคลิปนี้? โพสต์ FB ที่ตั้งเวลาไว้จะถูกลบ"))return;
+ $("p_cancel").disabled=true;
+ try{if(p.fb&&p.fb.vid)await fbCall("fbdel?page="+encodeURIComponent(p.fb.page||(p.pageOf||{}).FB)+"&vid="+encodeURIComponent(p.fb.vid),{method:"POST"})}
+ catch(e){$("p_cancel").disabled=false;alert("ลบโพสต์ FB ไม่สำเร็จ: "+e.message);return}
+ var hadTT=p.tt&&p.tt.st==="ตั้งเวลาแล้ว";$("p_cancel").disabled=false;
+ setPub(c,{st:"รอตรวจ",sent:p.sent,cap:p.cap,capTT:p.capTT||""});pd.close();
+ if(hadTT){window.open("https://www.tiktok.com/tiktokstudio/content","_blank");toast("ยกเลิก FB แล้ว · TikTok ต้องลบคลิปที่ตั้งเวลาไว้เองในหน้าที่เปิดขึ้น")}else toast("ยกเลิกการลงคลิปแล้ว")}
 function plats(){return $("p_plat").value?$("p_plat").value.split(","):[]}
 function pgSel(v){return $("pg_"+v).querySelector("select")}
 function pgUI(){var p=plats();["FB","TT"].forEach(function(v){$("pg_"+v).hidden=p.indexOf(v)<0;if(!pgSel(v).value)pgSel(v).value="-"})}
