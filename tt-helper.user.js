@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         คลังคลิป → TikTok (ตั้งเวลาโพสต์อัตโนมัติ)
 // @namespace    clip-library
-// @version      1.3
+// @version      1.4
 // @description  Fills TikTok Studio with a clip parked by the clip library (fb-poster Worker), then schedules or posts it.
 // @match        https://www.tiktok.com/tiktokstudio/upload*
 // @grant        GM_xmlhttpRequest
@@ -54,19 +54,20 @@
     await until(() => /Uploaded/.test(document.body.innerText) && document.querySelector(".public-DraftEditor-content"), 900000, "อัปคลิป");
     await S(1000);
 
+    // caption (v1.4, tested 2026-12-07): text first, then one tag at a time. TikTok doubles a freshly typed tag
+    // (often the first one): remove the copy with single-char deletes. Never selectAll+delete: it crashes TikTok's editor.
     const ed = document.querySelector(".public-DraftEditor-content");
-    ed.focus(); document.execCommand("selectAll"); await S(200);
-    document.execCommand("insertText", false, meta.caption || " "); // one line only: fake Enter/Escape keys crash TikTok's editor
-    await S(800);
-    // TikTok's hashtag box sometimes doubles the tags: if the text is off, retype the words then each tag; post anyway (user 2026-12-06)
     const flat = t => t.replace(/\s+/g, " ").trim();
-    if (meta.caption && flat(ed.innerText) !== flat(meta.caption)) {
-      ed.focus(); document.execCommand("selectAll"); document.execCommand("delete"); await S(300);
-      const words = meta.caption.split(/\s(?=#)/);
-      document.execCommand("insertText", false, words[0] + " "); await S(300);
-      for (const tag of words.slice(1)) { document.execCommand("insertText", false, tag + " "); await S(600); }
-      document.body.click(); await S(500);
+    const txt = () => (document.querySelector(".public-DraftEditor-content") || { innerText: "" }).innerText;
+    const words = (meta.caption || " ").split(/\s(?=#)/);
+    ed.focus(); document.execCommand("selectAll"); await S(200);
+    document.execCommand("insertText", false, words[0] + " "); await S(400);
+    for (const tag of words.slice(1)) {
+      const before = flat(txt());
+      document.execCommand("insertText", false, tag + " "); await S(700);
+      if (flat(txt()) === flat(before + " " + tag + " " + tag)) { for (let i = 0; i <= tag.length; i++) { document.execCommand("delete"); await S(40); } await S(300); }
     }
+    document.body.click(); await S(500);
 
     const later = meta.at && meta.at > Date.now() + 16 * 60000; // TikTok needs 15+ min ahead; otherwise post now
     if (later) {
