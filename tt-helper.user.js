@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         คลังคลิป → TikTok (ตั้งเวลาโพสต์อัตโนมัติ)
 // @namespace    clip-library
-// @version      1.1
+// @version      1.3
 // @description  Fills TikTok Studio with a clip parked by the clip library (fb-poster Worker), then schedules or posts it.
 // @match        https://www.tiktok.com/tiktokstudio/upload*
 // @grant        GM_xmlhttpRequest
@@ -27,12 +27,21 @@
   const banner = msg => { let b = document.getElementById("cl-banner"); if (!b) { b = document.createElement("div"); b.id = "cl-banner"; b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:2147483647;background:#d9482b;color:#fff;font:600 16px sans-serif;padding:10px;text-align:center"; document.body.appendChild(b); } b.textContent = "คลังคลิป → TikTok: " + msg; };
   const finish = (ok, error) => { sessionStorage.removeItem("cljob"); return req("ttdone?job=" + job, "json", JSON.stringify({ ok, error: error || "" })).catch(() => {}); };
   const z = n => String(n).padStart(2, "0");
+  const open = async (el, sel, what) => { for (let k = 0; k < 4; k++) { if (document.querySelector(sel)) return; el.click(); await S(700); } if (!document.querySelector(sel)) throw new Error("เปิด" + what + "ไม่ขึ้น"); }; // a picker click toggles: retry until it shows
   const item = (kind, n) => [...document.querySelectorAll(".TimePicker__item")].find(x => new RegExp("^" + kind + " 0?" + n + "$").test(x.getAttribute("aria-label") || ""));
 
   try {
     banner("กำลังโหลดคลิป… อย่าเพิ่งปิดแท็บนี้");
     const meta = await req("ttjob?job=" + job, "json");
     if (!meta || meta.status !== "waiting") { sessionStorage.removeItem("cljob"); banner("งานนี้ทำไปแล้ว ปิดแท็บนี้ได้"); return; }
+    // right account? the TT page name in the library holds "@username" (user 2026-12-06: stop instead of posting to the wrong account)
+    const want = ((meta.acct || "").match(/@([\w.]+)/) || [])[1];
+    if (want) {
+      const info = await fetch("/passport/web/account/info/?aid=1988", { credentials: "include" }).then(r => r.json()).catch(() => null);
+      const have = info && info.data && info.data.username;
+      if (!have) throw new Error("เช็กบัญชี TikTok ไม่ได้ (ล็อกอินอยู่ไหม?)");
+      if (have.toLowerCase() !== want.toLowerCase()) throw new Error("บัญชีที่ล็อกอินคือ @" + have + " แต่เลือกเพจ @" + want + " · สลับบัญชีใน TikTok แล้วกดส่งใหม่");
+    }
     const parts = [];
     for (let i = 0; i < meta.parts; i++) { banner("กำลังโหลดคลิป " + Math.round(i / meta.parts * 100) + "%"); parts.push(await req("ttpart?job=" + job + "&part=" + i, "arraybuffer")); }
 
@@ -63,19 +72,20 @@
     if (later) {
       banner("กำลังตั้งเวลา…");
       const at = new Date(meta.at);
-      document.querySelector("input[value=schedule]").click(); await S(800);
-      const [dp, tp] = document.querySelectorAll(".schedule-picker [role=combobox]");
-      dp.click(); await S(600);
+      // wait for each part: the "When to post" block loads after the editor (v1.3: EP01 failed with "reading 'click'" of null)
+      (await until(() => document.querySelector("input[value=schedule]"), 30000, "ปุ่ม Schedule")).click(); await S(800);
+      const [dp, tp] = await until(() => { const c = document.querySelectorAll(".schedule-picker [role=combobox]"); return c.length >= 2 && c; }, 15000, "ช่องวันเวลา");
+      await open(dp, ".DatePicker__day", "ปฏิทิน"); await S(300);
       const re = new RegExp(at.toLocaleString("en-US", { month: "long" }) + " " + at.getDate() + "(st|nd|rd|th), " + at.getFullYear());
       let day;
       for (let k = 0; k < 3; k++) {
         day = [...document.querySelectorAll(".DatePicker__day")].find(b => re.test(b.getAttribute("aria-label") || ""));
         if (day) break;
-        document.querySelector('.DatePicker__nav[aria-label="Next month"]').click(); await S(500);
+        const nx = document.querySelector('.DatePicker__nav[aria-label="Next month"]'); if (!nx) break; nx.click(); await S(500);
       }
       if (!day || day.disabled) throw new Error("TikTok ตั้งเวลาวันนี้ไม่ได้ (ล่วงหน้าได้ไม่เกิน 10 วัน)");
       day.click(); await S(500);
-      tp.click(); await S(600);
+      await open(tp, ".TimePicker__item", "ช่องเวลา"); await S(300);
       const h = item("Hours", at.getHours()), mi = item("Minutes", z(Math.floor(at.getMinutes() / 5) * 5)); // TikTok has 5-minute steps
       if (!h || !mi) throw new Error("เลือกเวลาใน TikTok ไม่ได้");
       h.click(); await S(300); mi.click(); await S(400);
