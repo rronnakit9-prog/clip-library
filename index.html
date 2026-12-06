@@ -176,7 +176,7 @@ body{padding-left:180px}
 <dialog id="pgd">
  <h2 style="margin-top:0">⚙ เพจของเรา</h2>
  <div class="f"><label>เพจ FB (เชื่อมแล้วโพสต์ได้จริง)</label><div id="pl_FB"></div><div class="row"><button class="p" onclick="fbSetup()">🔗 เชื่อมเพจ FB</button><button onclick="fbSync()">↻ ดึงรายชื่อเพจ</button></div></div>
- <div class="f" style="margin-top:14px"><label>เพจ TT</label><div id="pl_TT"></div><div class="row"><input id="pn_TT" placeholder="ชื่อเพจ TT" style="flex:1;width:auto"><button onclick="addPage('TT')">+ เพิ่ม</button></div></div>
+ <div class="f" style="margin-top:14px"><label>เพจ TT</label><div id="pl_TT"></div><div class="row"><input id="pn_TT" placeholder="ชื่อเพจ @ชื่อผู้ใช้TikTok เช่น ลุงเม่น @lungmien" style="flex:1;width:auto"><button onclick="addPage('TT')">+ เพิ่ม</button></div></div>
  <div class="row"><button onclick="pgd.close()">ปิด</button></div>
 </dialog>
 <dialog id="pd">
@@ -367,7 +367,7 @@ async function approve(){var mode=$("p_mode").value,slot=$("p_slot").value,
  var c=byId(pid),fbPage=pages.indexOf("FB")>=0?pgSel("FB").value:"",fb=c.pub.fb||null,where=pin?$("p_where").value:"",tt=c.pub.tt||null,
   fullCap=(pin&&where!=="ลิงก์ใต้คอมเมนต์"?prod+"\n\n":"")+cap,
   askFb=fbPage&&fbPage!=="-"&&!fb,ttCap=capT||cap,ttAt=mode==="now"?0:new Date(at).getTime();
- if(pages.indexOf("TT")>=0&&!tt&&IS_MOB)tt={st:"รอคอม",cap:ttCap,at:ttAt}; // TikTok needs the helper on a computer: the computer's open site picks it up (ttRun)
+ if(pages.indexOf("TT")>=0&&!tt&&IS_MOB)tt={st:"รอคอม",cap:ttCap,at:ttAt,acct:pgSel("TT").value}; // TikTok needs the helper on a computer: the computer's open site picks it up (ttRun)
  var ttw=pages.indexOf("TT")>=0&&!tt?window.open("about:blank","_blank"):null; // open now: after the awaits below the browser would block the pop-up
  if(pages.indexOf("TT")>=0&&!tt&&!ttw){alert("เบราว์เซอร์บล็อกหน้าต่างใหม่ กดอนุญาต pop-up ให้เว็บนี้ก่อน");return}
  if(ttw)ttw.document.write("<p style='font:20px sans-serif;padding:20px'>⏳ กำลังเตรียมคลิปส่ง TikTok…</p>");
@@ -377,7 +377,7 @@ async function approve(){var mode=$("p_mode").value,slot=$("p_slot").value,
   catch(e){if(ttw)ttw.close();alert("โพสต์ FB ไม่สำเร็จ: "+e.message);return}
   finally{$("p_ok").disabled=false}}
  if(ttw){$("p_ok").disabled=true;
-  try{tt={job:await ttPost(c,ttw,ttCap,ttAt),st:"กำลังส่ง"}}
+  try{tt={job:await ttPost(c,ttw,ttCap,ttAt,pgSel("TT").value),st:"กำลังส่ง"}}
   catch(e){ttw.close();alert("ส่งคลิปให้ TikTok ไม่สำเร็จ: "+e.message);if(!fb)return}
   finally{$("p_ok").disabled=false}}
  var done=fb&&!fb.at&&pages.length===1; // FB only and published now
@@ -385,14 +385,14 @@ async function approve(){var mode=$("p_mode").value,slot=$("p_slot").value,
  setPub(c,Object.assign(c.pub,{fb:fb,tt:tt,st:done?"โพสต์แล้ว":"รอโพสต์",at:at,mode:mode,slot:mode==="today"?slot:"",pin:pin,prod:pin?prod:"",where:where,cap:cap,capTT:capT,pages:pages,pageOf:pages.reduce(function(o,v){o[v]=pgSel(v).value;return o},{})}));pd.close();toast("อนุมัติแล้ว "+(slotText(c.pub)||"โพสต์ "+when(at)));if(tt)ttWatch(c)}
 // --- TikTok: park the clip in the Worker, the Tampermonkey helper (tt-helper.user.js) in the opened tab does the rest
 function rid(){return Array.from(crypto.getRandomValues(new Uint8Array(24)),function(b){return(b%36).toString(36)}).join("")}
-async function ttPost(c,w,caption,at){ // at: ms, 0 = post now
- if(c.cloud){var jc=rid();await fbCall("ttmeta?job="+jc,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:(c.code||"clip")+".mp4",size:c.vsize||0,parts:c.cloud.parts,cloud:c.cloud.key,caption:caption.replace(/\s*\n+\s*/g," "),at:at})});
+async function ttPost(c,w,caption,at,acct){ // at: ms, 0 = post now; acct = TT page name, its @username is checked by the helper
+ if(c.cloud){var jc=rid();await fbCall("ttmeta?job="+jc,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:(c.code||"clip")+".mp4",size:c.vsize||0,parts:c.cloud.parts,cloud:c.cloud.key,caption:caption.replace(/\s*\n+\s*/g," "),at:at,acct:acct||""})});
   w.location.href="https://www.tiktok.com/tiktokstudio/upload?cljob="+jc;return jc}
  var b=await clipBlob(c).catch(function(){return null});if(!b)throw new Error("คลิปนี้ไม่มีไฟล์ในเว็บ (ต้องอัปไฟล์คลิปก่อน)");
  var job=rid(),P=20*1048576,n=Math.ceil(b.size/P);
  for(var i=0;i<n;i++){toast("⏫ ส่งคลิปให้ TikTok "+Math.round(i/n*100)+"%");await fbCall("ttput?job="+job+"&part="+i,{method:"POST",body:b.slice(i*P,(i+1)*P)})}
  // shortcut: one line only, the helper cannot type line breaks in TikTok's editor
- await fbCall("ttmeta?job="+job,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:(c.code||"clip")+".mp4",size:b.size,parts:n,caption:caption.replace(/\s*\n+\s*/g," "),at:at})});
+ await fbCall("ttmeta?job="+job,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:(c.code||"clip")+".mp4",size:b.size,parts:n,caption:caption.replace(/\s*\n+\s*/g," "),at:at,acct:acct||""})});
  w.location.href="https://www.tiktok.com/tiktokstudio/upload?cljob="+job;
  return job}
 async function ttWatch(c){var j=c.pub&&c.pub.tt;if(!j)return;
@@ -439,7 +439,7 @@ var IS_MOB=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent),ttBusy=false;
 async function ttRun(){if(IS_MOB||ttBusy||!libReady)return;var c=clips.find(function(x){return x.pub&&x.pub.tt&&x.pub.tt.st==="รอคอม"});if(!c)return;
  var w=window.open("about:blank","_blank");if(!w){toast("มีคลิป TT รอโพสต์: อนุญาต pop-up ให้เว็บนี้ แล้วรีเฟรช");return}
  ttBusy=true;var q=c.pub.tt;
- try{c.pub.tt={job:await ttPost(c,w,q.cap||"",q.at&&q.at>Date.now()?q.at:0),st:"กำลังส่ง"};setPub(c,c.pub);ttWatch(c)}
+ try{c.pub.tt={job:await ttPost(c,w,q.cap||"",q.at&&q.at>Date.now()?q.at:0,q.acct||""),st:"กำลังส่ง"};setPub(c,c.pub);ttWatch(c)}
  catch(e){w.close();toast("ส่ง TT ไม่สำเร็จ: "+e.message)}ttBusy=false}
 // รอโพสต์ → โพสต์แล้ว once every platform was sent and the post time passed (+2 min); keep only the 10 newest in โพสต์แล้ว (user 2026-12-06)
 // shortcut: goes by the scheduled time, not by asking FB/TikTok whether the post is really live
