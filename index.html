@@ -94,7 +94,8 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:2px}
 /* post board */
 [hidden]{display:none!important}
 .board{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-#kpi{grid-column:1/-1}
+#kpi,#dl{grid-column:1/-1}
+.dlc{border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px;background:var(--card)}.dlc pre{white-space:pre-wrap;font:inherit;margin:6px 0;background:var(--th);padding:8px;border-radius:8px}.dlc .bt{display:inline-block;padding:10px 14px;border-radius:10px;background:var(--ac);color:#fff;text-decoration:none;font-weight:600}
 .stt{width:100%;border-collapse:collapse;font-size:13px}.stt th,.stt td{padding:5px 4px;border-bottom:1px solid var(--bd);text-align:right}.stt th:nth-child(-n+2),.stt td:nth-child(-n+2){text-align:left}.stt th{color:var(--mu);font-weight:600}
 @media(max-width:700px){.board{grid-template-columns:1fr}}
 .col{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;min-height:200px}
@@ -122,6 +123,7 @@ body{padding-left:180px}
  <button id="n_board" onclick="location.hash='#board'">📋 บอร์ดโพสต์</button>
  <button id="n_shop" onclick="location.hash='#shop'">🛒 สินค้า Shopee</button>
  <button id="n_kpi" onclick="location.hash='#kpi'">📊 สรุปค่า KPI</button>
+ <button id="n_dl" onclick="location.hash='#dl'">📱 โหลดคลิปลงมือถือ</button>
 </nav>
 <div class="wrap">
 <header>
@@ -147,6 +149,7 @@ body{padding-left:180px}
  <div id="list"></div>
 </main>
 <section id="board" class="board" hidden><div class="col" id="col0"></div><div class="col" id="col1"></div><div class="col" id="col2"></div></section>
+<section id="dl" hidden><div class="col" id="dlbox"></div></section>
 <section id="kpi" hidden><div class="col" id="colst"></div></section>
 <section id="shop" hidden>
  <div class="col" style="min-height:0">
@@ -288,8 +291,8 @@ var resolving={};
 // --- post board: c.pub = {st:"รอตรวจ"|"รอโพสต์"|"โพสต์แล้ว", at, pin, prod}
 var COLS=["รอตรวจ","รอโพสต์","โพสต์แล้ว"],pid=null,pd=$("pd");
 function byId(id){return clips.find(function(x){return x.id===id})}
-function showPage(){var b=location.hash==="#board",s=location.hash==="#shop",k=location.hash==="#kpi";$("board").hidden=!b;$("shop").hidden=!s;$("kpi").hidden=!k;document.querySelector("main").hidden=b||s||k;document.querySelector(".side").hidden=b||s||k;
- ["n_","n_board","n_shop","n_kpi"].forEach(function(i){$(i).className=i===(b?"n_board":s?"n_shop":k?"n_kpi":"n_")?"p":""});renderBoard();if(k){stLoad=0;loadStats()}renderShop();if(s)shopPull()}
+function showPage(){var b=location.hash==="#board",s=location.hash==="#shop",k=location.hash==="#kpi",dl=location.hash==="#dl";$("board").hidden=!b;$("shop").hidden=!s;$("kpi").hidden=!k;$("dl").hidden=!dl;document.querySelector("main").hidden=b||s||k||dl;document.querySelector(".side").hidden=b||s||k||dl;
+ ["n_","n_board","n_shop","n_kpi","n_dl"].forEach(function(i){$(i).className=i===(b?"n_board":s?"n_shop":k?"n_kpi":dl?"n_dl":"n_")?"p":""});if(dl)renderDl();renderBoard();if(k){stLoad=0;loadStats()}renderShop();if(s)shopPull()}
 function setPub(c,p){if(p)c.pub=p;else delete c.pub;if(p&&p.st==="โพสต์แล้ว")vDel(c);persist();dbSet(c);render()}
 function sendReview(id){setPub(byId(id),{st:"รอตรวจ",sent:Date.now()});toast("ส่งตรวจแล้ว ดูได้ที่ 📋 บอร์ดโพสต์")}
 function when(at){return new Date(at).toLocaleString("th-TH",{dateStyle:"medium",timeStyle:"short"})}
@@ -614,6 +617,20 @@ function copyLink(u){
  function done(){toast("คัดลอกลิงก์แล้ว นำไปวางเปิดในแอปได้เลย")}
  function fb(){var t=document.createElement("textarea");t.value=u;t.style.position="fixed";t.style.opacity="0";document.body.appendChild(t);t.select();var ok=false;try{ok=document.execCommand("copy")}catch(e){}t.remove();ok?done():prompt("คัดลอกลิงก์นี้",u)}
  try{navigator.clipboard.writeText(u).then(done,fb)}catch(e){fb()}}
+// 📱 โหลดคลิปลงมือถือ (user 2026-12-08): ลุงเม่น clips kept on the Worker (/mobile, newest 10) to post to Shopee by hand: file + short caption + product links
+var DL=[];
+async function renderDl(){var b=$("dlbox");if(!fbKey()){b.innerHTML="<h2>📱 โหลดคลิปลงมือถือ</h2><p class='sub'>ใส่รหัสเชื่อมก่อน (เมนูเพจของเรา → เชื่อมเพจ FB)</p>";return}
+ b.innerHTML="<h2>📱 โหลดคลิปลงมือถือ</h2><p class='sub'>⏳ กำลังโหลด…</p>";
+ try{DL=(await fbCall("mobile")).items||[]}catch(e){b.innerHTML+="<p class='sub'>โหลดรายการไม่ได้: "+esc(e.message)+"</p>";return}
+ if(!shop)await shopPull();
+ b.innerHTML="<h2>📱 โหลดคลิปลงมือถือ</h2>"+(DL.map(function(m,i){var c=clips.find(function(x){return x.code===m.code})||{},p=c.pub||{},cap=p.capTT||p.cap||"",
+  L=(shop||[]).filter(function(x){return x.code===m.code});
+  return"<div class='dlc'><b>"+esc(m.code+" "+(c.title||""))+"</b> <span class='sub'>("+mb(m.size)+")</span><div style='margin:8px 0'><a class='bt' href='"+FBW+"igvid?key="+m.key+"&parts="+m.parts+"&name="+encodeURIComponent(m.name)+"'>⬇ โหลดคลิป</a></div>"+
+   (cap?"<label class='sub'>แคปชั่น</label><pre>"+esc(cap)+"</pre><button onclick='dlCopy("+i+",-1)'>📋 คัดลอกแคปชั่น</button>":"<div class='sub'>ยังไม่มีแคปชั่น</div>")+
+   (L.length?"<label class='sub' style='display:block;margin-top:8px'>ลิงก์สินค้า</label>"+L.map(function(x,j){return"<div style='margin:4px 0'>🛒 "+esc(x.name)+"<br><span class='sub'>"+esc(x.link)+"</span> <button onclick='dlCopy("+i+","+j+")'>📋 คัดลอก</button></div>"}).join(""):"<div class='sub' style='margin-top:8px'>ยังไม่มีลิงก์สินค้า</div>")+"</div>"}).join("")||"<p class='sub'>ยังไม่มีคลิป</p>")}
+function dlCopy(i,j){var m=DL[i],c=clips.find(function(x){return x.code===m.code})||{},p=c.pub||{};
+ var t=j<0?p.capTT||p.cap||"":(shop||[]).filter(function(x){return x.code===m.code})[j].link;
+ try{navigator.clipboard.writeText(t).then(function(){toast("คัดลอกแล้ว")},function(){prompt("คัดลอก",t)})}catch(e){prompt("คัดลอก",t)}}
 function toast(s){var t=$("toast");t.textContent=s;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(function(){t.hidden=true},2200)}
 async function autoTitle(force){
  var u=$("f_file").value.trim(),msg=$("f_msg");
