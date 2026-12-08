@@ -184,7 +184,7 @@ body{padding-left:180px}
  <div id="p_pv"></div>
  <div id="p_sum"></div>
  <div class="fg" id="p_form" style="margin-top:10px">
-  <div class="f"><label>โพสต์ลงเพจ</label><select id="p_plat" onchange="pgUI()"><option value="">– เลือก –</option><option value="FB">FB</option><option value="TT">TT</option><option value="FB,TT">FB + TT</option><option value="IG">IG</option><option value="FB,IG">FB + IG</option><option value="FB,IG,TT">FB + IG + TT</option></select>
+  <div class="f"><label>โพสต์ลง</label><div id="p_plat" style="display:flex;gap:18px;font-size:15px"><label style="display:flex;gap:6px;align-items:center;color:var(--tx)"><input type="checkbox" value="FB" onchange="pgUI()"> FB</label><label style="display:flex;gap:6px;align-items:center;color:var(--tx)"><input type="checkbox" value="IG" onchange="pgUI()"> IG</label><label style="display:flex;gap:6px;align-items:center;color:var(--tx)"><input type="checkbox" value="TT" onchange="pgUI()"> TT</label></div>
    <div id="pg_FB" style="margin-top:6px"><label>เพจ FB (IG ใช้ IG ที่ผูกกับเพจนี้)</label><select><option>-</option></select></div>
    <div id="pg_TT" style="margin-top:6px"><label>เพจ TT</label><select><option>-</option></select></div></div>
   <div class="f"><label>แคปชั่น + แฮชแท็ก</label><textarea id="p_cap" rows="4" placeholder="เขียนแคปชั่น #แฮชแท็ก"></textarea></div>
@@ -302,7 +302,7 @@ function renderBoard(){if($("board").hidden)return;var now=Date.now();
     (p.pin?'<div class="meta">📌 '+esc(p.prod)+(p.where?" · "+esc(p.where):"")+"</div>":"")+"</div></div>"}).join("")||'<div class="sub">ว่าง</div>')})}
 async function openPub(id){pid=id;var c=byId(id),p=c.pub;
  $("pt").textContent=(c.code?c.code+" ":"")+c.title;$("p_at").value=p.mode==="pick"?p.at||"":"";$("p_mode").value=p.mode||"now";$("p_slot").value=p.slot||"09";modeUI();$("p_pin").checked=!!p.pin;$("p_prod").value=p.prod||"";$("p_probox").hidden=!p.pin;$("p_where").value=p.where||"ลิงก์บนสุดของแคปชั่น";shopPick(c.code);
- $("p_cap").value=p.cap||"";$("p_capt").value=p.capTT||"";$("p_plat").value=(p.pages||[]).join(",");["FB","TT"].forEach(function(v){pgSel(v).value=(p.pageOf||{})[v]||"-"});pgUI();
+ $("p_cap").value=p.cap||"";$("p_capt").value=p.capTT||"";var df=p.pages&&p.pages.length?{pages:p.pages,pageOf:p.pageOf||{}}:pgDefault(c);$("p_plat").querySelectorAll("input").forEach(function(x){x.checked=df.pages.indexOf(x.value)>=0});["FB","TT"].forEach(function(v){pgSel(v).value=df.pageOf[v]||"-";if(!pgSel(v).value)pgSel(v).value="-"});pgUI();
  var ro=p.st!=="รอตรวจ";$("p_form").hidden=ro;$("p_sum").innerHTML=ro?pubSum(p):"";$("p_ok").hidden=ro;$("p_ok").textContent="✅ อนุมัติโพสต์";$("p_done").hidden=p.st!=="รอโพสต์";$("p_back").hidden=true;$("p_cancel").hidden=p.st!=="รอโพสต์";$("p_out").hidden=p.st==="รอโพสต์";
  var b=$("p_pv");pd.showModal();
  if(hasFile(c)){b.innerHTML='<div class="sub">⏬ กำลังโหลดคลิป…</div>';
@@ -322,7 +322,10 @@ async function pubCancel(){var c=byId(pid),p=c.pub;if(!confirm("ยกเลิ�
  var hadTT=p.tt&&p.tt.st==="ตั้งเวลาแล้ว";$("p_cancel").disabled=false;
  setPub(c,{st:"รอตรวจ",sent:p.sent,cap:p.cap,capTT:p.capTT||""});pd.close();
  if(hadTT){window.open("https://www.tiktok.com/tiktokstudio/content","_blank");toast("ยกเลิก FB แล้ว · TikTok ต้องลบคลิปที่ตั้งเวลาไว้เองในหน้าที่เปิดขึ้น")}else toast("ยกเลิกการลงคลิปแล้ว")}
-function plats(){return $("p_plat").value?$("p_plat").value.split(","):[]}
+function plats(){return Array.from($("p_plat").querySelectorAll("input:checked"),function(x){return x.value})}
+// pre-pick by page (user 2026-12-08): บันทึกผนังถ้ำ clips (EPxx / #บันทึกผนังถ้ำ) → that page FB+IG+TT, other clips → ลุงเม่น FB+TT; still editable in รอตรวจ
+function pgDefault(c){var cave=/^EP\d/.test(c.code||"")||/บันทึกผนังถ้ำ/.test((c.pub&&c.pub.cap)||""),k=cave?"ถ้ำ":"ลุงเม่น",o={};
+ ["FB","TT"].forEach(function(v){o[v]=myPages[v].find(function(n){return n.indexOf(k)>=0})||"-"});return{pages:cave?["FB","IG","TT"]:["FB","TT"],pageOf:o}}
 function pgSel(v){return $("pg_"+v).querySelector("select")}
 function pgUI(){var p=plats();["FB","TT"].forEach(function(v){$("pg_"+v).hidden=p.indexOf(v)<0&&!(v==="FB"&&p.indexOf("IG")>=0);if(!pgSel(v).value)pgSel(v).value="-"})}
 // saved page names per platform (this browser only)
