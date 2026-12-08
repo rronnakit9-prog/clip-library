@@ -184,8 +184,8 @@ body{padding-left:180px}
  <div id="p_pv"></div>
  <div id="p_sum"></div>
  <div class="fg" id="p_form" style="margin-top:10px">
-  <div class="f"><label>โพสต์ลงเพจ</label><select id="p_plat" onchange="pgUI()"><option value="">– เลือก –</option><option value="FB">FB</option><option value="TT">TT</option><option value="FB,TT">FB + TT</option></select>
-   <div id="pg_FB" style="margin-top:6px"><label>เพจ FB</label><select><option>-</option></select></div>
+  <div class="f"><label>โพสต์ลงเพจ</label><select id="p_plat" onchange="pgUI()"><option value="">– เลือก –</option><option value="FB">FB</option><option value="TT">TT</option><option value="FB,TT">FB + TT</option><option value="IG">IG</option><option value="FB,IG">FB + IG</option><option value="FB,IG,TT">FB + IG + TT</option></select>
+   <div id="pg_FB" style="margin-top:6px"><label>เพจ FB (IG ใช้ IG ที่ผูกกับเพจนี้)</label><select><option>-</option></select></div>
    <div id="pg_TT" style="margin-top:6px"><label>เพจ TT</label><select><option>-</option></select></div></div>
   <div class="f"><label>แคปชั่น + แฮชแท็ก</label><textarea id="p_cap" rows="4" placeholder="เขียนแคปชั่น #แฮชแท็ก"></textarea></div>
   <div class="f"><label>แคปชั่น TT (สั้น · เว้นว่าง = ใช้แคปชั่นด้านบน)</label><textarea id="p_capt" rows="2" placeholder="แคปชั่นสั้นสำหรับ TikTok #แฮชแท็ก"></textarea></div>
@@ -296,6 +296,7 @@ function renderBoard(){if($("board").hidden)return;var now=Date.now();
    return'<div class="pc" onclick="openPub(\''+c.id+'\')">'+(t?'<img src="'+esc(t)+'" alt="">':'<span class="ph">🎬</span>')+'<div><b>'+esc(c.code||"")+" "+esc(c.title)+'</b>'+
     (p.at&&i>0?'<div class="meta'+(due?" due":"")+'">'+(due?"⏰ ถึงเวลาโพสต์! ":"⏰ ")+(slotText(p)||when(p.at))+"</div>":"")+
     (p.fb?'<div class="meta" style="color:var(--ok)">✅ FB '+(p.fb.at?"ตั้งเวลาใน FB แล้ว":"โพสต์แล้ว")+"</div>":"")+
+    (p.ig?'<div class="meta" style="color:'+(p.ig.st==="ผิดพลาด"?"var(--ac)":"var(--ok)")+'">'+(p.ig.st==="โพสต์แล้ว"?"✅ IG โพสต์แล้ว":p.ig.st==="ผิดพลาด"?"❌ IG: "+esc(p.ig.err||""):"⏳ IG "+esc(p.ig.st||""))+"</div>":"")+
     (p.tt?'<div class="meta" style="color:'+(p.tt.st==="ผิดพลาด"?"var(--ac)":"var(--ok)")+'">'+(p.tt.st==="ตั้งเวลาแล้ว"?"✅ TT ส่งเข้า TikTok แล้ว":p.tt.st==="กำลังส่ง"?"⏳ TT กำลังส่ง…":p.tt.st==="รอคอม"?"⏳ TT รอคอมโพสต์ (เปิดเว็บในคอมไว้)":"❌ TT: "+esc(p.tt.err||"ไม่สำเร็จ"))+"</div>":"")+
     (p.pages&&p.pages.length?'<div class="meta">📣 '+esc(p.pages.map(function(v){return v+" ("+((p.pageOf||{})[v]||"-")+")"}).join(", "))+"</div>":"")+
     (p.pin?'<div class="meta">📌 '+esc(p.prod)+(p.where?" · "+esc(p.where):"")+"</div>":"")+"</div></div>"}).join("")||'<div class="sub">ว่าง</div>')})}
@@ -312,17 +313,18 @@ pd.addEventListener("close",function(){var v=$("p_pv").querySelector("video");if
 function pubSum(p){var pg=p.pageOf||{},row=function(k,v){return v?'<div class="f"><label>'+k+'</label><div>'+v+'</div></div>':""},a=function(u,t){return'<a href="'+u+'" target="_blank" rel="noopener">'+t+'</a>'};
  var fb=p.fb?esc(pg.FB||p.fb.page||"")+" · "+(p.fb.at?"ตั้งเวลาแล้ว":"โพสต์แล้ว")+"<br>"+a("https://www.facebook.com/reel/"+encodeURIComponent(p.fb.vid),"🔗 เปิดโพสต์ FB")+' <span class="sub">(ตั้งเวลาไว้ จะเปิดได้หลังคลิปขึ้น)</span>':"",
   tt=p.tt?esc(pg.TT||"")+" · "+esc(p.tt.st==="ตั้งเวลาแล้ว"?"ส่งเข้า TikTok แล้ว":p.tt.st==="รอคอม"?"รอคอมโพสต์":p.tt.st==="กำลังส่ง"?"กำลังส่ง":"ผิดพลาด: "+(p.tt.err||""))+"<br>"+a("https://www.tiktok.com/tiktokstudio/content","🔗 เปิดรายการโพสต์ใน TikTok Studio"):"";
- return'<div class="fg" style="margin-top:10px">'+row("เวลาโพสต์",esc(slotText(p)||when(p.at)))+row("FB",fb)+row("TT",tt)+row("แคปชั่น",esc(p.cap||"").replace(/\n/g,"<br>"))+(p.capTT?row("แคปชั่น TT",esc(p.capTT)):"")+(p.pin?row("สินค้า",esc(p.prod)+" · "+esc(p.where||"")):"")+"</div>"}
+ return'<div class="fg" style="margin-top:10px">'+row("เวลาโพสต์",esc(slotText(p)||when(p.at)))+row("FB",fb)+row("IG",p.ig?esc(p.ig.st||"")+(p.ig.err?" · "+esc(p.ig.err):"")+(p.ig.link?"<br>"+a(p.ig.link,"🔗 เปิดโพสต์ IG"):""):"")+row("TT",tt)+row("แคปชั่น",esc(p.cap||"").replace(/\n/g,"<br>"))+(p.capTT?row("แคปชั่น TT",esc(p.capTT)):"")+(p.pin?row("สินค้า",esc(p.prod)+" · "+esc(p.where||"")):"")+"</div>"}
 async function pubCancel(){var c=byId(pid),p=c.pub;if(!confirm("ยกเลิกการลงคลิปนี้? โพสต์ FB ที่ตั้งเวลาไว้จะถูกลบ"))return;
  $("p_cancel").disabled=true;
  try{if(p.fb&&p.fb.vid)await fbCall("fbdel?page="+encodeURIComponent(p.fb.page||(p.pageOf||{}).FB)+"&vid="+encodeURIComponent(p.fb.vid),{method:"POST"})}
  catch(e){$("p_cancel").disabled=false;alert("ลบโพสต์ FB ไม่สำเร็จ: "+e.message);return}
+ if(p.ig)try{await fbCall("igdel?key="+p.ig.key,{method:"POST"})}catch(e){alert(e.message)}
  var hadTT=p.tt&&p.tt.st==="ตั้งเวลาแล้ว";$("p_cancel").disabled=false;
  setPub(c,{st:"รอตรวจ",sent:p.sent,cap:p.cap,capTT:p.capTT||""});pd.close();
  if(hadTT){window.open("https://www.tiktok.com/tiktokstudio/content","_blank");toast("ยกเลิก FB แล้ว · TikTok ต้องลบคลิปที่ตั้งเวลาไว้เองในหน้าที่เปิดขึ้น")}else toast("ยกเลิกการลงคลิปแล้ว")}
 function plats(){return $("p_plat").value?$("p_plat").value.split(","):[]}
 function pgSel(v){return $("pg_"+v).querySelector("select")}
-function pgUI(){var p=plats();["FB","TT"].forEach(function(v){$("pg_"+v).hidden=p.indexOf(v)<0;if(!pgSel(v).value)pgSel(v).value="-"})}
+function pgUI(){var p=plats();["FB","TT"].forEach(function(v){$("pg_"+v).hidden=p.indexOf(v)<0&&!(v==="FB"&&p.indexOf("IG")>=0);if(!pgSel(v).value)pgSel(v).value="-"})}
 // saved page names per platform (this browser only)
 var PKEY="vidlib-pages",myPages={FB:[],TT:[]},pgd=$("pgd");
 try{myPages=JSON.parse(localStorage.getItem(PKEY))||myPages}catch(e){}
@@ -376,13 +378,20 @@ async function approve(){var mode=$("p_mode").value,slot=$("p_slot").value,
   try{fb=await fbPost(c,fbPage,fullCap,new Date(at)/1000,pin&&where!=="ลิงก์บนสุดของแคปชั่น"?prod:"")}
   catch(e){if(ttw)ttw.close();alert("โพสต์ FB ไม่สำเร็จ: "+e.message);return}
   finally{$("p_ok").disabled=false}}
+ var ig=c.pub.ig||null;
+ if(pages.indexOf("IG")>=0&&!ig){ // IG has no scheduling: the Worker cron posts it at the time
+  if(!c.cloud){if(ttw)ttw.close();alert("IG ใช้ได้เฉพาะคลิปที่ส่งตรวจผ่านเซิร์ฟเวอร์");return}
+  $("p_ok").disabled=true;
+  try{var ri=await fbCall("igkv?page="+encodeURIComponent(pgSel("FB").value),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({key:c.cloud.key,parts:c.cloud.parts,caption:fullCap,at:mode==="now"?0:Math.round(new Date(at)/1000)})});ig={key:c.cloud.key,st:ri.st,err:ri.err||""}}
+  catch(e){if(ttw)ttw.close();alert("ตั้งโพสต์ IG ไม่สำเร็จ: "+e.message);if(!fb)return}
+  finally{$("p_ok").disabled=false}}
  if(ttw){$("p_ok").disabled=true;
   try{tt={job:await ttPost(c,ttw,ttCap,ttAt,pgSel("TT").value),st:"กำลังส่ง"}}
   catch(e){ttw.close();alert("ส่งคลิปให้ TikTok ไม่สำเร็จ: "+e.message);if(!fb)return}
   finally{$("p_ok").disabled=false}}
  var done=fb&&!fb.at&&pages.length===1; // FB only and published now
  if(done)c.pub.posted=Date.now();
- setPub(c,Object.assign(c.pub,{fb:fb,tt:tt,st:done?"โพสต์แล้ว":"รอโพสต์",at:at,mode:mode,slot:mode==="today"?slot:"",pin:pin,prod:pin?prod:"",where:where,cap:cap,capTT:capT,pages:pages,pageOf:pages.reduce(function(o,v){o[v]=pgSel(v).value;return o},{})}));pd.close();toast("อนุมัติแล้ว "+(slotText(c.pub)||"โพสต์ "+when(at)));if(tt)ttWatch(c)}
+ setPub(c,Object.assign(c.pub,{fb:fb,ig:ig,tt:tt,st:done?"โพสต์แล้ว":"รอโพสต์",at:at,mode:mode,slot:mode==="today"?slot:"",pin:pin,prod:pin?prod:"",where:where,cap:cap,capTT:capT,pages:pages,pageOf:pages.reduce(function(o,v){o[v]=pgSel(v).value;return o},{})}));pd.close();toast("อนุมัติแล้ว "+(slotText(c.pub)||"โพสต์ "+when(at)));if(tt)ttWatch(c)}
 // --- TikTok: park the clip in the Worker, the Tampermonkey helper (tt-helper.user.js) in the opened tab does the rest
 function rid(){return Array.from(crypto.getRandomValues(new Uint8Array(24)),function(b){return(b%36).toString(36)}).join("")}
 async function ttPost(c,w,caption,at,acct){ // at: ms, 0 = post now; acct = TT page name, its @username is checked by the helper
@@ -443,9 +452,12 @@ async function ttRun(){if(IS_MOB||ttBusy||!libReady)return;var c=clips.find(func
  catch(e){w.close();toast("ส่ง TT ไม่สำเร็จ: "+e.message)}ttBusy=false}
 // รอโพสต์ → โพสต์แล้ว once every platform was sent and the post time passed (+2 min); keep only the 10 newest in โพสต์แล้ว (user 2026-12-06)
 // shortcut: goes by the scheduled time, not by asking FB/TikTok whether the post is really live
+var igBusy={};
+function igPoll(c){if(igBusy[c.id]||c.pub.ig.st==="ผิดพลาด")return;igBusy[c.id]=1;fbCall("igstat?key="+c.pub.ig.key).then(function(j){var g=c.pub.ig;if(j.st!==g.st||j.link!==g.link){c.pub.ig={key:g.key,st:j.st,err:j.err||"",link:j.link||""};setPub(c,c.pub)}}).catch(function(){}).finally(function(){igBusy[c.id]=0})}
 function autoPosted(){if(!libReady)return;var now=Date.now();
  clips.forEach(function(c){var p=c.pub;if(!p||p.st!=="รอโพสต์")return;var pg=p.pages||[];
   if(pg.indexOf("FB")>=0&&!p.fb)return;if(pg.indexOf("TT")>=0&&!(p.tt&&p.tt.st==="ตั้งเวลาแล้ว"))return;
+  if(p.ig&&p.ig.st!=="โพสต์แล้ว"){igPoll(c);return} // keep the server video until IG has fetched and posted it
   var t=p.fb&&p.fb.at?p.fb.at*1000:new Date(p.at).getTime();if(now<(t||0)+120000)return;
   p.st="โพสต์แล้ว";p.posted=t||now;setPub(c,p)});
  clips.filter(function(c){return c.pub&&c.pub.st==="โพสต์แล้ว"}).sort(function(a,b){return(b.pub.posted||0)-(a.pub.posted||0)}).slice(10).forEach(function(c){setPub(c,null)})}
