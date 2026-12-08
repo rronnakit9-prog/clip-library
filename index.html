@@ -289,7 +289,7 @@ var resolving={};
 var COLS=["รอตรวจ","รอโพสต์","โพสต์แล้ว"],pid=null,pd=$("pd");
 function byId(id){return clips.find(function(x){return x.id===id})}
 function showPage(){var b=location.hash==="#board",s=location.hash==="#shop",k=location.hash==="#kpi";$("board").hidden=!b;$("shop").hidden=!s;$("kpi").hidden=!k;document.querySelector("main").hidden=b||s||k;document.querySelector(".side").hidden=b||s||k;
- ["n_","n_board","n_shop","n_kpi"].forEach(function(i){$(i).className=i===(b?"n_board":s?"n_shop":k?"n_kpi":"n_")?"p":""});renderBoard();if(k){if(stLoad)renderStats();else loadStats()}renderShop();if(s)shopPull()}
+ ["n_","n_board","n_shop","n_kpi"].forEach(function(i){$(i).className=i===(b?"n_board":s?"n_shop":k?"n_kpi":"n_")?"p":""});renderBoard();if(k){stLoad=0;loadStats()}renderShop();if(s)shopPull()}
 function setPub(c,p){if(p)c.pub=p;else delete c.pub;if(p&&p.st==="โพสต์แล้ว")vDel(c);persist();dbSet(c);render()}
 function sendReview(id){setPub(byId(id),{st:"รอตรวจ",sent:Date.now()});toast("ส่งตรวจแล้ว ดูได้ที่ 📋 บอร์ดโพสต์")}
 function when(at){return new Date(at).toLocaleString("th-TH",{dateStyle:"medium",timeStyle:"short"})}
