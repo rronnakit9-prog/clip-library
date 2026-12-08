@@ -93,7 +93,8 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:2px}
 .thp img{width:120px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:var(--th)}
 /* post board */
 [hidden]{display:none!important}
-.board{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr));gap:12px}
+.board{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#kpi{grid-column:1/-1}
 .stt{width:100%;border-collapse:collapse;font-size:13px}.stt th,.stt td{padding:5px 4px;border-bottom:1px solid var(--bd);text-align:right}.stt th:nth-child(-n+2),.stt td:nth-child(-n+2){text-align:left}.stt th{color:var(--mu);font-weight:600}
 @media(max-width:700px){.board{grid-template-columns:1fr}}
 .col{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;min-height:200px}
@@ -120,6 +121,7 @@ body{padding-left:180px}
  <button id="n_" onclick="location.hash=''">🎬 คลังคลิป</button>
  <button id="n_board" onclick="location.hash='#board'">📋 บอร์ดโพสต์</button>
  <button id="n_shop" onclick="location.hash='#shop'">🛒 สินค้า Shopee</button>
+ <button id="n_kpi" onclick="location.hash='#kpi'">📊 สรุปค่า KPI</button>
 </nav>
 <div class="wrap">
 <header>
@@ -144,7 +146,8 @@ body{padding-left:180px}
  </div>
  <div id="list"></div>
 </main>
-<section id="board" class="board" hidden><div class="col" id="colst"></div><div class="col" id="col0"></div><div class="col" id="col1"></div><div class="col" id="col2"></div></section>
+<section id="board" class="board" hidden><div class="col" id="col0"></div><div class="col" id="col1"></div><div class="col" id="col2"></div></section>
+<section id="kpi" hidden><div class="col" id="colst"></div></section>
 <section id="shop" hidden>
  <div class="col" style="min-height:0">
   <h2 id="s_h">➕ เพิ่มสินค้า</h2>
@@ -285,8 +288,8 @@ var resolving={};
 // --- post board: c.pub = {st:"รอตรวจ"|"รอโพสต์"|"โพสต์แล้ว", at, pin, prod}
 var COLS=["รอตรวจ","รอโพสต์","โพสต์แล้ว"],pid=null,pd=$("pd");
 function byId(id){return clips.find(function(x){return x.id===id})}
-function showPage(){var b=location.hash==="#board",s=location.hash==="#shop";$("board").hidden=!b;$("shop").hidden=!s;document.querySelector("main").hidden=b||s;document.querySelector(".side").hidden=b||s;
- ["n_","n_board","n_shop"].forEach(function(i){$(i).className=i===(b?"n_board":s?"n_shop":"n_")?"p":""});renderBoard();renderShop();if(s)shopPull()}
+function showPage(){var b=location.hash==="#board",s=location.hash==="#shop",k=location.hash==="#kpi";$("board").hidden=!b;$("shop").hidden=!s;$("kpi").hidden=!k;document.querySelector("main").hidden=b||s||k;document.querySelector(".side").hidden=b||s||k;
+ ["n_","n_board","n_shop","n_kpi"].forEach(function(i){$(i).className=i===(b?"n_board":s?"n_shop":k?"n_kpi":"n_")?"p":""});renderBoard();if(k){if(stLoad)renderStats();else loadStats()}renderShop();if(s)shopPull()}
 function setPub(c,p){if(p)c.pub=p;else delete c.pub;if(p&&p.st==="โพสต์แล้ว")vDel(c);persist();dbSet(c);render()}
 function sendReview(id){setPub(byId(id),{st:"รอตรวจ",sent:Date.now()});toast("ส่งตรวจแล้ว ดูได้ที่ 📋 บอร์ดโพสต์")}
 function when(at){return new Date(at).toLocaleString("th-TH",{dateStyle:"medium",timeStyle:"short"})}
@@ -298,11 +301,11 @@ async function loadStats(){if(stLoad)return;stLoad=1;var fbs=clips.filter(functi
  renderStats()}
 function renderStats(){var n=function(x){return x==null?"–":Math.round(x).toLocaleString("th-TH")},rows=clips.filter(function(c){return c.pub&&c.pub.fb&&c.pub.fb.vid}).sort(function(a,b){return(b.pub.posted||b.pub.sent||0)-(a.pub.posted||a.pub.sent||0)});
  var sh=function(c){return ST.shopee[c.code]||{}},none=ST.shopee["-"];
- $("colst").innerHTML="<h2>📊 ผลงาน FB</h2><table class='stt'><tr><th>เพจ</th><th>คลิป</th><th>วิว</th><th>คลิก</th><th>ขาย ฿</th><th>วิว/คลิก</th></tr>"+rows.map(function(c){var v=ST.views[c.pub.fb.vid],k=sh(c).clicks||0;
-  return"<tr><td>"+esc(c.pub.fb.page||(c.pub.pageOf||{}).FB||"")+"</td><td>"+esc(c.code||c.title)+"</td><td>"+n(v)+"</td><td>"+k+"</td><td>"+n(sh(c).sales||0)+"</td><td>"+(k&&v!=null?n(v/k):"–")+"</td></tr>"}).join("")+
-  (none?"<tr><td colspan=2 class='sub'>ลิงก์ไม่มี Sub_id</td><td></td><td>"+none.clicks+"</td><td>"+n(none.sales)+"</td><td></td></tr>":"")+"</table>"+
-  "<div class='sub' style='margin-top:6px'>คลิก/ยอดขายจาก Shopee "+(ST.at?"อัปเมื่อ "+when(ST.at):"ยังไม่มีข้อมูล")+" · วิวต่อ 1 คลิก ยิ่งน้อยยิ่งดี</div>"}
-function renderBoard(){if($("board").hidden)return;var now=Date.now();if(stLoad)renderStats();else loadStats();
+ $("colst").innerHTML="<h2>📊 สรุปค่า KPI (FB)</h2><table class='stt'><tr><th>เพจ</th><th>คลิป</th><th>วิว</th><th>คลิก</th><th>ยอดขาย ฿</th><th>ค่าคอมจริง ฿</th><th>วิว/คลิก</th></tr>"+rows.map(function(c){var v=ST.views[c.pub.fb.vid],k=sh(c).clicks||0;
+  return"<tr><td>"+esc(c.pub.fb.page||(c.pub.pageOf||{}).FB||"")+"</td><td>"+esc(c.code||c.title)+"</td><td>"+n(v)+"</td><td>"+k+"</td><td>"+n(sh(c).sales||0)+"</td><td>"+(sh(c).comm||0).toFixed(2)+"</td><td>"+(k&&v!=null?n(v/k):"–")+"</td></tr>"}).join("")+
+  (none?"<tr><td colspan=2 class='sub'>ลิงก์ไม่มี Sub_id</td><td></td><td>"+none.clicks+"</td><td>"+n(none.sales)+"</td><td>"+(none.comm||0).toFixed(2)+"</td><td></td></tr>":"")+"</table>"+
+  "<div class='sub' style='margin-top:6px'>คลิก/ยอดขายจาก Shopee "+(ST.at?"อัปเมื่อ "+when(ST.at):"ยังไม่มีข้อมูล")+" · ค่าคอมจริง = ค่าคอมโดยประมาณที่ Shopee รายงาน (ยังไม่หักคำสั่งซื้อที่ถูกยกเลิกภายหลัง) · รายงาน Shopee ช้าราว 1 วัน · วิวต่อ 1 คลิก ยิ่งน้อยยิ่งดี</div>"}
+function renderBoard(){if($("board").hidden)return;var now=Date.now();
  COLS.forEach(function(s,i){var r=clips.filter(function(c){return c.pub&&c.pub.st===s});
   if(i===1)r.sort(function(a,b){return new Date(a.pub.at)-new Date(b.pub.at)});
   $("col"+i).innerHTML="<h2>"+s+" ("+r.length+")</h2>"+(r.map(function(c){var p=c.pub,t=thumbOf(c),due=i===1&&p.at&&new Date(p.at)<=now;
