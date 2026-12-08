@@ -93,7 +93,8 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:2px}
 .thp img{width:120px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:var(--th)}
 /* post board */
 [hidden]{display:none!important}
-.board{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.board{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr));gap:12px}
+.stt{width:100%;border-collapse:collapse;font-size:13px}.stt th,.stt td{padding:5px 4px;border-bottom:1px solid var(--bd);text-align:right}.stt th:nth-child(-n+2),.stt td:nth-child(-n+2){text-align:left}.stt th{color:var(--mu);font-weight:600}
 @media(max-width:700px){.board{grid-template-columns:1fr}}
 .col{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;min-height:200px}
 .col h2{font-size:16px;margin:0 0 8px}
@@ -143,7 +144,7 @@ body{padding-left:180px}
  </div>
  <div id="list"></div>
 </main>
-<section id="board" class="board" hidden><div class="col" id="col0"></div><div class="col" id="col1"></div><div class="col" id="col2"></div></section>
+<section id="board" class="board" hidden><div class="col" id="colst"></div><div class="col" id="col0"></div><div class="col" id="col1"></div><div class="col" id="col2"></div></section>
 <section id="shop" hidden>
  <div class="col" style="min-height:0">
   <h2 id="s_h">➕ เพิ่มสินค้า</h2>
@@ -289,7 +290,19 @@ function showPage(){var b=location.hash==="#board",s=location.hash==="#shop";$("
 function setPub(c,p){if(p)c.pub=p;else delete c.pub;if(p&&p.st==="โพสต์แล้ว")vDel(c);persist();dbSet(c);render()}
 function sendReview(id){setPub(byId(id),{st:"รอตรวจ",sent:Date.now()});toast("ส่งตรวจแล้ว ดูได้ที่ 📋 บอร์ดโพสต์")}
 function when(at){return new Date(at).toLocaleString("th-TH",{dateStyle:"medium",timeStyle:"short"})}
-function renderBoard(){if($("board").hidden)return;var now=Date.now();
+// 📊 stats (user 2026-12-08): FB reel views live from the Worker, Shopee clicks/sales by Sub_id 1 = clip code (Claude refreshes /stats on "อัปสถิติ")
+var ST={views:{},shopee:{},at:0},stLoad=0;
+async function loadStats(){if(stLoad)return;stLoad=1;var fbs=clips.filter(function(c){return c.pub&&c.pub.fb&&c.pub.fb.vid});
+ try{var s=await fbCall("stats");ST.shopee=s.shopee||{};ST.at=s.at||0}catch(e){}
+ try{ST.views=await fbCall("fbviews",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({items:fbs.map(function(c){return{page:c.pub.fb.page||(c.pub.pageOf||{}).FB,vid:c.pub.fb.vid}})})})}catch(e){}
+ renderStats()}
+function renderStats(){var n=function(x){return x==null?"–":Math.round(x).toLocaleString("th-TH")},rows=clips.filter(function(c){return c.pub&&c.pub.fb&&c.pub.fb.vid}).sort(function(a,b){return(b.pub.posted||b.pub.sent||0)-(a.pub.posted||a.pub.sent||0)});
+ var sh=function(c){return ST.shopee[c.code]||{}},none=ST.shopee["-"];
+ $("colst").innerHTML="<h2>📊 ผลงาน FB</h2><table class='stt'><tr><th>เพจ</th><th>คลิป</th><th>วิว</th><th>คลิก</th><th>ขาย ฿</th><th>วิว/คลิก</th></tr>"+rows.map(function(c){var v=ST.views[c.pub.fb.vid],k=sh(c).clicks||0;
+  return"<tr><td>"+esc(c.pub.fb.page||(c.pub.pageOf||{}).FB||"")+"</td><td>"+esc(c.code||c.title)+"</td><td>"+n(v)+"</td><td>"+k+"</td><td>"+n(sh(c).sales||0)+"</td><td>"+(k&&v!=null?n(v/k):"–")+"</td></tr>"}).join("")+
+  (none?"<tr><td colspan=2 class='sub'>ลิงก์ไม่มี Sub_id</td><td></td><td>"+none.clicks+"</td><td>"+n(none.sales)+"</td><td></td></tr>":"")+"</table>"+
+  "<div class='sub' style='margin-top:6px'>คลิก/ยอดขายจาก Shopee "+(ST.at?"อัปเมื่อ "+when(ST.at):"ยังไม่มีข้อมูล")+" · วิวต่อ 1 คลิก ยิ่งน้อยยิ่งดี</div>"}
+function renderBoard(){if($("board").hidden)return;var now=Date.now();if(stLoad)renderStats();else loadStats();
  COLS.forEach(function(s,i){var r=clips.filter(function(c){return c.pub&&c.pub.st===s});
   if(i===1)r.sort(function(a,b){return new Date(a.pub.at)-new Date(b.pub.at)});
   $("col"+i).innerHTML="<h2>"+s+" ("+r.length+")</h2>"+(r.map(function(c){var p=c.pub,t=thumbOf(c),due=i===1&&p.at&&new Date(p.at)<=now;
