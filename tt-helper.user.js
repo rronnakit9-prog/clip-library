@@ -1,16 +1,50 @@
 // ==UserScript==
 // @name         คลังคลิป → TikTok (ตั้งเวลาโพสต์อัตโนมัติ)
 // @namespace    clip-library
-// @version      1.4
+// @version      1.5
 // @description  Fills TikTok Studio with a clip parked by the clip library (fb-poster Worker), then schedules or posts it.
 // @match        https://www.tiktok.com/tiktokstudio/upload*
+// @match        https://rronnakit9-prog.github.io/clip-library/*
 // @grant        GM_xmlhttpRequest
 // @connect      fb-poster.r-ronnakit9.workers.dev
+// @connect      affiliate.shopee.co.th
 // @run-at       document-idle
 // @updateURL    https://rronnakit9-prog.github.io/clip-library/tt-helper.user.js
 // @downloadURL  https://rronnakit9-prog.github.io/clip-library/tt-helper.user.js
 // ==/UserScript==
-(async function () {
+// สรุปค่า KPI (user 2026-12-08): while the clip library is open, pull Shopee affiliate clicks/orders by Sub_id with this
+// Chrome's Shopee login and save them to the Worker /stats, at most every 6 h. No Shopee login here = silently skipped.
+if (location.host === "rronnakit9-prog.github.io") (async function () {
+  const W = "https://fb-poster.r-ronnakit9.workers.dev/", key = localStorage.getItem("vidlib-fbkey") || "";
+  if (!key) return;
+  const gx = (url, opt) => new Promise((res, rej) => GM_xmlhttpRequest(Object.assign({ url, method: "GET", responseType: "json",
+    onload: r => (r.status < 300 && r.response ? res(r.response) : rej(new Error("HTTP " + r.status))), onerror: () => rej(new Error("net")) }, opt || {})));
+  const cur = await gx(W + "stats", { headers: { "x-key": key } }).catch(() => ({}));
+  if (Date.now() - (cur.at || 0) < 6 * 3600e3) return;
+  const A = "https://affiliate.shopee.co.th", ref = { headers: { referer: A + "/report/click_report" } };
+  const from = Math.floor(new Date("2026-11-01") / 1000), to = Math.floor(Date.now() / 1000), S = {};
+  const row = k => (S[k] = S[k] || { clicks: 0, fb: 0, orders: 0, sales: 0, comm: 0 }), code = s => (s || "").split("-")[0] || "-";
+  try {
+    for (let p = 1; p < 100; p++) {
+      const d = await gx(`${A}/api/v1/click_report/list?page_size=100&page_num=${p}&click_time_s=${from}&click_time_e=${to}`, ref);
+      if (!d.data) return; // not logged in to Shopee affiliate in this Chrome
+      const l = d.data.list || [];
+      l.forEach(x => { const r = row(code(x.sub_id)); r.clicks++; if ((x.direct_source || x.last_external_source) === "Facebook") r.fb++; });
+      if (l.length < 100) break;
+    }
+    for (let p = 1; p < 100; p++) {
+      const l = (await gx(`${A}/api/v3/report/list?page_size=50&page_num=${p}&purchase_time_s=${from}&purchase_time_e=${to}&version=1`, ref)).data.list || [];
+      l.filter(x => x.checkout_status !== "Invalid").forEach(x => {
+        const r = row(code(x.utm_content)); r.orders++; r.comm += x.estimated_total_commission / 1e5;
+        x.orders.forEach(o => (o.items || []).forEach(i => { r.sales += i.actual_amount / 1e5; }));
+      });
+      if (l.length < 50) break;
+    }
+  } catch (e) { return; }
+  await gx(W + "stats", { method: "POST", headers: { "x-key": key, "content-type": "application/json" }, data: JSON.stringify({ shopee: S, at: Date.now() }) }).catch(() => {});
+})();
+
+if (location.host === "www.tiktok.com") (async function () {
   const W = "https://fb-poster.r-ronnakit9.workers.dev/";
   const m = (location.search + location.hash).match(/cljob=([a-z0-9]+)/);
   const job = (m && m[1]) || sessionStorage.getItem("cljob");
