@@ -102,6 +102,7 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:2px}
 @media(max-width:700px){.board{grid-template-columns:1fr}}
 .col{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;min-height:200px}
 .col h2{font-size:16px;margin:0 0 8px}
+.col.dz{outline:2px dashed var(--ac);outline-offset:-4px}.pc[draggable]{cursor:grab}
 .pc{display:flex;gap:8px;align-items:start;border:1px solid var(--bd);border-radius:10px;padding:6px;margin-bottom:8px;cursor:pointer;background:var(--bg)}
 .pc img,.pc .ph{width:54px;aspect-ratio:9/16;object-fit:cover;border-radius:6px;background:var(--th);flex:none;display:grid;place-content:center}
 .pc b{display:block;word-break:break-word}
@@ -203,7 +204,7 @@ dialog{border-radius:12px;background:var(--card);box-shadow:0 20px 50px rgba(0,0
  </div>
  <div id="list"></div>
 </main>
-<section id="board" class="board" hidden><div class="col" id="col0"></div><div class="col" id="col1"></div><div class="col" id="col2"></div></section>
+<section id="board" class="board" hidden><div class="col" id="col0" ondragover="pcOver(event,this)" ondragleave="this.classList.remove('dz')" ondrop="pcDrop(event,0,this)"></div><div class="col" id="col1" ondragover="pcOver(event,this)" ondragleave="this.classList.remove('dz')" ondrop="pcDrop(event,1,this)"></div><div class="col" id="col2" ondragover="pcOver(event,this)" ondragleave="this.classList.remove('dz')" ondrop="pcDrop(event,2,this)"></div></section>
 <section id="dl" hidden><div class="col" id="dlbox"></div></section>
 <section id="kpi" hidden><div class="col" id="colst"></div></section>
 <section id="shop" hidden>
@@ -368,7 +369,7 @@ function renderBoard(){if($("board").hidden)return;var now=Date.now();
  COLS.forEach(function(s,i){var r=clips.filter(function(c){return c.pub&&c.pub.st===s});
   if(i===1)r.sort(function(a,b){return new Date(a.pub.at)-new Date(b.pub.at)});
   $("col"+i).innerHTML="<h2>"+s+" <span class='cnt'>"+r.length+"</span></h2>"+(r.map(function(c){var p=c.pub,t=thumbOf(c),due=i===1&&p.at&&new Date(p.at)<=now;
-   return'<div class="pc" onclick="openPub(\''+c.id+'\')">'+(t?'<img src="'+esc(t)+'" alt="">':'<span class="ph">🎬</span>')+'<div><b>'+esc(c.code||"")+" "+esc(c.title)+'</b>'+
+   return'<div class="pc" draggable="true" ondragstart="pcDrag(event,\''+c.id+'\')" onclick="openPub(\''+c.id+'\')">'+(t?'<img src="'+esc(t)+'" alt="">':'<span class="ph">🎬</span>')+'<div><b>'+esc(c.code||"")+" "+esc(c.title)+'</b>'+
     (p.at&&i>0?'<div class="meta'+(due?" due":"")+'">'+(due?"ถึงเวลาโพสต์ · ":"")+(slotText(p)||when(p.at))+"</div>":"")+
     (p.fb?'<div class="meta"><i class="dot ok"></i>FB '+(p.fb.at?"ตั้งเวลาใน FB แล้ว":"โพสต์แล้ว")+"</div>":"")+
     (p.ig?'<div class="meta" style="color:'+(p.ig.st==="ผิดพลาด"?"var(--ac)":"var(--ok)")+'">'+(p.ig.st==="โพสต์แล้ว"?"<i class='dot ok'></i>IG โพสต์แล้ว":p.ig.st==="ผิดพลาด"?"<i class='dot bad'></i>IG: "+esc(p.ig.err||""):"<i class='dot wait'></i>IG "+esc(p.ig.st||""))+"</div>":"")+
@@ -486,6 +487,12 @@ async function ttWatch(c){var j=c.pub&&c.pub.tt;if(!j)return;
  for(var k=0;k<200&&j.st==="กำลังส่ง";k++){await new Promise(function(r){setTimeout(r,5000)});
   try{var m=await fbCall("ttjob?job="+j.job);if(m.status!=="waiting"){j.st=m.status==="done"?"ตั้งเวลาแล้ว":"ผิดพลาด";j.err=m.error||"";setPub(c,c.pub);toast(j.st==="ตั้งเวลาแล้ว"?"✅ TikTok เสร็จแล้ว":"❌ TikTok: "+j.err)}}
   catch(e){if(/ไม่พบงาน/.test(e.message)){j.st="ผิดพลาด";j.err="งานหมดอายุ";setPub(c,c.pub)}}}}
+// drag a card to another column by hand (user 2026-12-08: fix a card that did not move after approving)
+function pcDrag(e,id){e.dataTransfer.setData("text/plain",id);e.dataTransfer.effectAllowed="move"}
+function pcOver(e,el){e.preventDefault();el.classList.add("dz")}
+function pcDrop(e,i,el){e.preventDefault();el.classList.remove("dz");var c=byId(e.dataTransfer.getData("text/plain"));if(!c||!c.pub)return;var st=COLS[i];if(c.pub.st===st)return;
+ if(st==="โพสต์แล้ว"&&c.pub.ig&&c.pub.ig.st!=="โพสต์แล้ว"){toast("IG ยังไม่ขึ้น: รอให้ IG โพสต์ก่อน ระบบจะย้ายให้เอง");return}
+ c.pub.st=st;if(st==="โพสต์แล้ว")c.pub.posted=Date.now();setPub(c,c.pub);toast("ย้าย "+(c.code||"")+" ไป "+st+" แล้ว")}
 function pubMove(st){var c=byId(pid);c.pub.st=st;if(st==="โพสต์แล้ว")c.pub.posted=Date.now();setPub(c,c.pub);pd.close()}
 function unsend(){if(confirm("เอาคลิปนี้ออกจากบอร์ดโพสต์?")){setPub(byId(pid),null);pd.close()}}
 // --- Shopee products page (#shop): affiliate links to pick in the approve dialog (this browser only)
