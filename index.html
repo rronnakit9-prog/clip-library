@@ -470,7 +470,7 @@ async function approve(){var mode=$("p_mode").value,slot=$("p_slot").value,
   finally{$("p_ok").disabled=false}}
  var done=fb&&!fb.at&&pages.length===1; // FB only and published now
  if(done)c.pub.posted=Date.now();
- setPub(c,Object.assign(c.pub,{fb:fb,ig:ig,tt:tt,st:done?"โพสต์แล้ว":"รอโพสต์",at:at,mode:mode,slot:mode==="today"?slot:"",pin:pin,prod:pin?prod:"",where:where,cap:cap,capTT:capT,pages:pages,pageOf:pages.reduce(function(o,v){o[v]=pgSel(v).value;return o},{})}));pd.close();toast("อนุมัติแล้ว "+(slotText(c.pub)||"โพสต์ "+when(at)));if(tt)ttWatch(c)}
+ setPub(c,Object.assign(c.pub,{fb:fb,ig:ig,tt:tt,st:done?"โพสต์แล้ว":"รอโพสต์",at:at,mode:mode,slot:mode==="today"?slot:"",pin:pin,prod:pin?prod:"",where:where,cap:cap,capTT:capT,pages:pages,pageOf:pages.reduce(function(o,v){o[v]=$("pg_"+v)?pgSel(v).value:(v==="IG"?pgSel("FB").value:"");return o},{})}));pd.close();toast("อนุมัติแล้ว "+(slotText(c.pub)||"โพสต์ "+when(at)));if(tt)ttWatch(c)}
 // --- TikTok: park the clip in the Worker, the Tampermonkey helper (tt-helper.user.js) in the opened tab does the rest
 function rid(){return Array.from(crypto.getRandomValues(new Uint8Array(24)),function(b){return(b%36).toString(36)}).join("")}
 async function ttPost(c,w,caption,at,acct){ // at: ms, 0 = post now; acct = TT page name, its @username is checked by the helper
