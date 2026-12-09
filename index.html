@@ -96,7 +96,7 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:2px}
 /* post board */
 [hidden]{display:none!important}
 .board{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-#kpi,#dl{grid-column:1/-1}
+#kpi,#dl,#cal{grid-column:1/-1}
 .dlc{border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px;background:var(--card)}.dlc pre{white-space:pre-wrap;font:inherit;margin:6px 0;background:var(--th);padding:8px;border-radius:8px}.dlc .bt{display:inline-block;padding:10px 14px;border-radius:10px;background:var(--ac);color:#fff;text-decoration:none;font-weight:600}
 .stt{width:100%;border-collapse:collapse;font-size:13px}.stt th,.stt td{padding:5px 4px;border-bottom:1px solid var(--bd);text-align:right}.stt th:nth-child(-n+2),.stt td:nth-child(-n+2){text-align:left}.stt th{color:var(--mu);font-weight:600}
 @media(max-width:700px){.board{grid-template-columns:1fr}}
@@ -157,7 +157,13 @@ dialog{border-radius:12px;background:var(--card);box-shadow:0 20px 50px rgba(0,0
 .stt th{position:sticky;top:0;background:var(--th);font-size:12px;font-weight:600;color:var(--mu);padding:10px 12px}
 .stt td{padding:10px 12px}.stt tr:nth-child(odd) td{background:color-mix(in srgb,var(--th) 35%,transparent)}
 .stt tr:hover td{background:var(--ac2)}
-#dl .col{background:transparent;border:0;box-shadow:none;padding:0}
+#dl .col,#cal .col{background:transparent;border:0;box-shadow:none;padding:0}
+.calh{display:flex;align-items:center;gap:8px;margin-bottom:12px}.calh h2{margin:0;flex:1}.calh button{padding:4px 12px}
+.calg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cald{background:var(--card);border:1px solid var(--bd);border-radius:8px;min-height:96px;padding:6px;font-size:12px;overflow:hidden}
+.cald.out{opacity:.4}.cald.td{border:2px solid var(--ac,#2563eb)}.calw{font-size:12px;color:var(--mu);text-align:center;font-weight:600}
+.cald>.n{font-weight:600;margin-bottom:4px}.ci{display:block;border-radius:5px;padding:3px 5px;margin-bottom:3px;cursor:pointer;line-height:1.35;border-left:3px solid}
+.ci.wait{background:#fef3c7;border-color:#d97706}.ci.ok{background:#dcfce7;border-color:#16a34a}.ci.bad{background:#fee2e2;border-color:#dc2626}.ci small{color:var(--mu)}
 .dlc{padding:16px}.dlc pre{background:var(--th);border-radius:6px;padding:10px 12px;font-size:13px}
 .dlc .bt{border-radius:6px;padding:11px 18px;font-weight:600}
 .dlc .lk{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--bd)}.dlc .lk div{min-width:0;word-break:break-all}
@@ -203,6 +209,7 @@ button{box-shadow:none}
  <button id="n_shop" onclick="location.hash='#shop'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>สินค้า Shopee</span></button>
  <button id="n_kpi" onclick="location.hash='#kpi'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>สรุปค่า KPI</span></button>
  <button id="n_dl" onclick="location.hash='#dl'"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 8v7M9 12.5l3 3 3-3"/></svg><span>โหลดคลิปลงมือถือ</span></button>
+ <button id="n_cal" onclick="location.hash='#cal'"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>ตารางเวลาลงงาน</span></button>
 </nav>
 <div class="wrap">
 <header>
@@ -229,6 +236,7 @@ button{box-shadow:none}
 </main>
 <section id="board" class="board" hidden><div class="col" id="col0" ondragover="pcOver(event,this)" ondragleave="this.classList.remove('dz')" ondrop="pcDrop(event,0,this)"></div><div class="col" id="col1" ondragover="pcOver(event,this)" ondragleave="this.classList.remove('dz')" ondrop="pcDrop(event,1,this)"></div><div class="col" id="col2" ondragover="pcOver(event,this)" ondragleave="this.classList.remove('dz')" ondrop="pcDrop(event,2,this)"></div></section>
 <section id="dl" hidden><div class="col" id="dlbox"></div></section>
+<section id="cal" hidden><div class="col" id="calbox"></div></section>
 <section id="kpi" hidden><div class="col" id="colst"></div></section>
 <section id="shop" hidden>
  <div class="col" style="min-height:0">
@@ -370,8 +378,8 @@ var resolving={};
 // --- post board: c.pub = {st:"รอตรวจ"|"รอโพสต์"|"โพสต์แล้ว", at, pin, prod}
 var COLS=["รอตรวจ","รอโพสต์","โพสต์แล้ว"],pid=null,pd=$("pd");
 function byId(id){return clips.find(function(x){return x.id===id})}
-function showPage(){var b=location.hash==="#board",s=location.hash==="#shop",k=location.hash==="#kpi",dl=location.hash==="#dl";$("board").hidden=!b;$("shop").hidden=!s;$("kpi").hidden=!k;$("dl").hidden=!dl;document.querySelector("main").hidden=b||s||k||dl;document.querySelector(".side").hidden=b||s||k||dl;
- ["n_","n_board","n_shop","n_kpi","n_dl"].forEach(function(i){$(i).className=i===(b?"n_board":s?"n_shop":k?"n_kpi":dl?"n_dl":"n_")?"p":""});if(dl)renderDl();$("hacts").hidden=b||s||k||dl;$("ptitle").textContent=b?"บอร์ดโพสต์":s?"สินค้า Shopee":k?"สรุปค่า KPI":dl?"โหลดคลิปลงมือถือ":"คลังคลิป";renderBoard();if(k){stLoad=0;loadStats()}renderShop();if(s)shopPull()}
+function showPage(){var b=location.hash==="#board",s=location.hash==="#shop",k=location.hash==="#kpi",dl=location.hash==="#dl",ca=location.hash==="#cal";$("cal").hidden=!ca;$("board").hidden=!b;$("shop").hidden=!s;$("kpi").hidden=!k;$("dl").hidden=!dl;document.querySelector("main").hidden=b||s||k||dl||ca;document.querySelector(".side").hidden=b||s||k||dl||ca;
+ ["n_","n_board","n_shop","n_kpi","n_dl","n_cal"].forEach(function(i){$(i).className=i===(b?"n_board":s?"n_shop":k?"n_kpi":dl?"n_dl":ca?"n_cal":"n_")?"p":""});if(dl)renderDl();if(ca)renderCal();$("hacts").hidden=b||s||k||dl||ca;$("ptitle").textContent=b?"บอร์ดโพสต์":s?"สินค้า Shopee":k?"สรุปค่า KPI":dl?"โหลดคลิปลงมือถือ":ca?"ตารางเวลาลงงาน":"คลังคลิป";renderBoard();if(k){stLoad=0;loadStats()}renderShop();if(s)shopPull()}
 function setPub(c,p){if(p)c.pub=p;else delete c.pub;if(p&&p.st==="โพสต์แล้ว")vDel(c);persist();dbSet(c);render()}
 function sendReview(id){setPub(byId(id),{st:"รอตรวจ",sent:Date.now()});toast("ส่งตรวจแล้ว ดูได้ที่ 📋 บอร์ดโพสต์")}
 function when(at){return new Date(at).toLocaleString("th-TH",{dateStyle:"medium",timeStyle:"short"})}
@@ -388,7 +396,7 @@ function renderStats(){var n=function(x){return x==null?"–":Math.round(x).toLo
   return"<tr><td>"+esc(c.pub.fb.page||(c.pub.pageOf||{}).FB||"")+"</td><td>"+esc(c.code||c.title)+"</td><td>"+n(v)+"</td><td>"+k+"</td><td>"+n(sh(c).sales||0)+"</td><td>"+(sh(c).comm||0).toFixed(2)+"</td><td>"+(k&&v!=null?n(v/k):"–")+"</td></tr>"}).join("")+
   (none?"<tr><td colspan=2 class='sub'>ลิงก์ไม่มี Sub_id</td><td></td><td>"+none.clicks+"</td><td>"+n(none.sales)+"</td><td>"+(none.comm||0).toFixed(2)+"</td><td></td></tr>":"")+"</table></div>"+
   "<div class='sub' style='margin-top:6px'>คลิก/ยอดขายจาก Shopee "+(ST.at?"อัปเมื่อ "+when(ST.at):"ยังไม่มีข้อมูล")+" · ค่าคอมจริง = ค่าคอมโดยประมาณที่ Shopee รายงาน (ยังไม่หักคำสั่งซื้อที่ถูกยกเลิกภายหลัง) · รายงาน Shopee ช้าราว 1 วัน · วิวต่อ 1 คลิก ยิ่งน้อยยิ่งดี</div>"}
-function renderBoard(){if($("board").hidden)return;var now=Date.now();
+function renderBoard(){renderCal();if($("board").hidden)return;var now=Date.now();
  COLS.forEach(function(s,i){var r=clips.filter(function(c){return c.pub&&c.pub.st===s});
   if(i===1)r.sort(function(a,b){return new Date(a.pub.at)-new Date(b.pub.at)});
   $("col"+i).innerHTML="<h2>"+s+" <span class='cnt'>"+r.length+"</span></h2>"+(r.map(function(c){var p=c.pub,t=thumbOf(c),due=i===1&&p.at&&new Date(p.at)<=now;
@@ -617,6 +625,16 @@ function shopDel(i){if(confirm("ลบสินค้า "+shop[i].name+"?")){sh
 function shopPick(code){var r=shop.map(function(p,i){return{p:p,i:i,m:!!code&&p.code===code}}).sort(function(a,b){return b.m-a.m});
  $("p_shop").innerHTML='<option value="">🛒 เลือกสินค้าจากหน้าสินค้า Shopee…</option>'+r.map(function(x){return'<option value="'+x.i+'">'+(x.m?"★ ":"")+esc(x.p.name)+(x.p.price?" ฿"+esc(x.p.price):"")+"</option>"}).join("")}
 function shopUse(){var p=shop[$("p_shop").value];if(p)$("p_prod").value="🛒 "+p.name+" 👉 "+p.link}
+// 📅 ตารางเวลาลงงาน (user 2026-12-09): month calendar of clips with a post time (pub.at)
+var calM=null;function calGo(d){var t=calM||new Date();calM=d?new Date(t.getFullYear(),t.getMonth()+d,1):new Date();renderCal()}
+function renderCal(){if($("cal").hidden)return;var m=calM||new Date(),y=m.getFullYear(),mo=m.getMonth(),f=new Date(y,mo,1),st=new Date(y,mo,1-f.getDay()),td=new Date().toDateString(),by={};
+ clips.forEach(function(c){var p=c.pub;if(!p||!p.at||p.st==="รอตรวจ")return;var k=new Date(p.at).toDateString();(by[k]=by[k]||[]).push(c)});
+ var h='<div class="calh"><h2>'+f.toLocaleDateString("th-TH",{month:"long",year:"numeric"})+'</h2><button onclick="calGo(-1)">◀</button><button onclick="calGo(0)">วันนี้</button><button onclick="calGo(1)">▶</button></div><div class="calg">'+["อา","จ","อ","พ","พฤ","ศ","ส"].map(function(w){return'<div class="calw">'+w+"</div>"}).join("");
+ for(var i=0;i<42;i++){var d=new Date(st.getFullYear(),st.getMonth(),st.getDate()+i),L=(by[d.toDateString()]||[]).sort(function(a,b){return new Date(a.pub.at)-new Date(b.pub.at)});
+  if(i===35&&d.getMonth()!==mo)break;
+  h+='<div class="cald'+(d.getMonth()!==mo?" out":"")+(d.toDateString()===td?" td":"")+'"><div class="n">'+d.getDate()+"</div>"+L.map(function(c){var p=c.pub,x=[p.fb,p.ig,p.tt].filter(Boolean),bad=x.some(function(o){return o.st==="ผิดพลาด"}),pg=p.pageOf||{},pn=pg.FB||pg.TT||pg.IG||"";
+   return'<span class="ci '+(bad?"bad":p.st==="โพสต์แล้ว"?"ok":"wait")+'" onclick="openPub(\''+c.id+'\')" title="'+esc(c.title)+'"><b>'+new Date(p.at).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"})+"</b> "+esc(c.code||c.title)+"<br><small>"+esc(pn&&pn!=="-"?pn+" · ":"")+["FB","IG","TT"].filter(function(k,j){return[p.fb,p.ig,p.tt][j]}).join(" ")+"</small></span>"}).join("")+"</div>"}
+ $("calbox").innerHTML=h+'</div><p class="sub" style="margin-top:8px">🟨 รอโพสต์ · 🟩 โพสต์แล้ว · 🟥 ผิดพลาด · คลิปที่โพสต์แล้วเห็นแค่ 10 อันล่าสุด</p>'}
 window.addEventListener("hashchange",showPage);setInterval(renderBoard,30000);
 function dyId(u){var m=String(u||"").match(/(?:douyin\.com\/(?:video|note)\/|iesdouyin\.com\/share\/video\/|[?&]modal_id=)(\d{8,})/i);return m?m[1]:""}
 function dyCover(c){if(IN_CLAUDE||c.thumb||hasFile(c))return"";var v=dyId(c.file);return v?'<iframe class="dy" src="https://open.douyin.com/player/video?vid='+v+'&autoplay=0" loading="lazy" scrolling="no" allowfullscreen allow="autoplay;fullscreen;encrypted-media" referrerpolicy="unsafe-url"></iframe>':""}
