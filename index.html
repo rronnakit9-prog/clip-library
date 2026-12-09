@@ -402,7 +402,7 @@ function plats(){return Array.from($("p_plat").querySelectorAll("input:checked")
 // pre-pick by page (user 2026-12-08): บันทึกผนังถ้ำ clips (EPxx / #บันทึกผนังถ้ำ) → that page FB+IG+TT, other clips → ลุงเม่น FB+TT; still editable in รอตรวจ
 function pgDefault(c){var cave=/^EP\d/.test(c.code||"")||/บันทึกผนังถ้ำ/.test((c.pub&&c.pub.cap)||""),k=cave?"ถ้ำ":"ลุงเม่น",o={};
  ["FB","TT"].forEach(function(v){o[v]=myPages[v].find(function(n){return n.indexOf(k)>=0})||"-"});return{pages:cave?["FB","IG","TT"]:["FB","TT"],pageOf:o}}
-function pgSel(v){return $("pg_"+v).querySelector("select")}
+function pgSel(v){return $("pg_"+(v==="IG"?"FB":v)).querySelector("select")}
 function pgUI(){var p=plats();["FB","TT"].forEach(function(v){$("pg_"+v).hidden=p.indexOf(v)<0&&!(v==="FB"&&p.indexOf("IG")>=0);if(!pgSel(v).value)pgSel(v).value="-"})}
 // saved page names per platform (this browser only)
 var PKEY="vidlib-pages",myPages={FB:[],TT:[]},pgd=$("pgd");
