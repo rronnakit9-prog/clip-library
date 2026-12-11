@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         คลังคลิป → TikTok (ตั้งเวลาโพสต์อัตโนมัติ)
 // @namespace    clip-library
-// @version      1.5
+// @version      1.6
 // @description  Fills TikTok Studio with a clip parked by the clip library (fb-poster Worker), then schedules or posts it.
 // @match        https://www.tiktok.com/tiktokstudio/upload*
 // @match        https://rronnakit9-prog.github.io/clip-library/*
@@ -79,7 +79,7 @@ if (location.host === "www.tiktok.com") (async function () {
     const parts = [];
     for (let i = 0; i < meta.parts; i++) { banner("กำลังโหลดคลิป " + Math.round(i / meta.parts * 100) + "%"); parts.push(await req("ttpart?job=" + job + "&part=" + i, "arraybuffer")); }
 
-    const inp = await until(() => document.querySelector('input[type=file][accept^="video"]'), 30000, "ช่องอัปคลิป");
+    const inp = await until(() => document.querySelector('input[type=file][accept^="video"], input[type=file][accept*=".mp4"]'), 30000, "ช่องอัปคลิป");
     const dt = new DataTransfer();
     dt.items.add(new File(parts, meta.name, { type: "video/mp4" }));
     inp.files = dt.files;
