@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         คลังคลิป → TikTok (ตั้งเวลาโพสต์อัตโนมัติ)
 // @namespace    clip-library
-// @version      1.6
+// @version      1.7
 // @description  Fills TikTok Studio with a clip parked by the clip library (fb-poster Worker), then schedules or posts it.
 // @match        https://www.tiktok.com/tiktokstudio/upload*
 // @match        https://rronnakit9-prog.github.io/clip-library/*
@@ -101,6 +101,22 @@ if (location.host === "www.tiktok.com") (async function () {
       document.execCommand("insertText", false, tag + " "); await S(700);
       if (flat(txt()) === flat(before + " " + tag + " " + tag)) { for (let i = 0; i <= tag.length; i++) { document.execCommand("delete"); await S(40); } await S(300); }
     }
+    // v1.7 (2026-12-12): the editor can look clean while its Draft.js state holds extra copies of the tags, and the state is what gets posted
+    const want2 = words.join(" ") + " ";
+    const draft = () => {
+      const el = document.querySelector(".public-DraftEditor-content"); let f = el && el[Object.keys(el).find(k => k.startsWith("__reactFiber"))];
+      while (f) { const p = f.memoizedProps; if (p && p.editorState && p.onChange) return p; f = f.return; }
+      throw new Error("อ่านแคปชั่นใน TikTok ไม่ได้");
+    };
+    const state = () => draft().editorState.getCurrentContent().getPlainText();
+    if (state().startsWith(want2) && state() !== want2) {
+      const p = draft(), es = p.editorState, c = es.getCurrentContent(), bl = c.getFirstBlock(), key = bl.getKey(), n = want2.length;
+      const sel = es.getSelection().merge({ anchorKey: key, focusKey: key, anchorOffset: n, focusOffset: n, isBackward: false });
+      const nb = bl.merge({ text: bl.getText().slice(0, n), characterList: bl.getCharacterList().slice(0, n) });
+      p.onChange(es.constructor.push(es, c.merge({ blockMap: c.getBlockMap().clear().set(key, nb), selectionBefore: sel, selectionAfter: sel }), "remove-range"));
+      await S(1500);
+    }
+    if (flat(state()) !== flat(want2)) throw new Error("แคปชั่นไม่ตรง ยังไม่ได้โพสต์");
     document.body.click(); await S(500);
 
     const later = meta.at && meta.at > Date.now() + 16 * 60000; // TikTok needs 15+ min ahead; otherwise post now
