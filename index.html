@@ -391,7 +391,9 @@ function when(at){return new Date(at).toLocaleString("th-TH",{dateStyle:"medium"
 var ST={views:{},shopee:{},at:0},stLoad=0;
 async function loadStats(){if(stLoad)return;stLoad=1;var fbs=clips.filter(function(c){return c.pub&&c.pub.fb&&c.pub.fb.vid});
  try{var s=await fbCall("stats");ST.shopee=s.shopee||{};ST.at=s.at||0}catch(e){}
- try{ST.views=await fbCall("fbviews",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({items:fbs.map(function(c){return{page:c.pub.fb.page||(c.pub.pageOf||{}).FB,vid:c.pub.fb.vid}})})})}catch(e){}
+ var items=fbs.map(function(c){return{page:c.pub.fb.page||(c.pub.pageOf||{}).FB,vid:c.pub.fb.vid}}),sets=[];
+ for(var i=0;i<items.length;i+=40)sets.push(items.slice(i,i+40)); // the Worker answers at most 50 clips per call
+ await Promise.all(sets.map(async function(x){try{Object.assign(ST.views,await fbCall("fbviews",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({items:x})}))}catch(e){}}));
  renderStats()}
 // KPI table: click a header to sort (again = reverse), 10 clips a page (user 2026-12-13); the sort is remembered in this browser
 var KCOLS=[["page","เพจ",1],["code","คลิป",1],["views","วิว",-1],["clicks","คลิก",-1],["sales","ยอดขาย ฿",-1],["comm","ค่าคอมจริง ฿",-1],["vpc","วิว/คลิก",1]],KPER=10,kSort={k:"views",d:-1},kPage=1;
