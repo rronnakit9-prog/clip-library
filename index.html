@@ -160,6 +160,7 @@ dialog{border-radius:12px;background:var(--card);box-shadow:0 20px 50px rgba(0,0
 .stt th button{all:unset;cursor:pointer;white-space:nowrap}.stt th button:hover,.stt th button.on{color:var(--ac)}.stt th button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 .kcl{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;max-width:340px}.kcl img,.kcl .ph{width:34px;height:46px;object-fit:cover;border-radius:5px;background:var(--th);display:grid;place-items:center;flex:none}.kcl span{min-width:0}.kcl small{display:block;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kcl:hover b{color:var(--ac);text-decoration:underline}.kcl:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 @media(max-width:700px){.kcl{max-width:150px}}
+.kpr{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px}.kpr label{display:flex;align-items:center;gap:6px;margin:0}.kpr input{width:auto}
 .sth{display:flex;align-items:center;gap:8px;margin-bottom:8px}.sth h2{margin:0;flex:1}.pgr{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;margin-top:12px}.pgr button:disabled{opacity:.4;cursor:default}
 #dl .col,#cal .col{background:transparent;border:0;box-shadow:none;padding:0}
 .calh{display:flex;align-items:center;gap:8px;margin-bottom:12px}.calh h2{margin:0;flex:1}.calh button{padding:4px 12px}
@@ -388,7 +389,7 @@ function setPub(c,p){if(!p&&c.pub&&c.pub.fb&&c.pub.fb.vid)c.fbv=c.pub.fb.vid;if(
 function sendReview(id){setPub(byId(id),{st:"รอตรวจ",sent:Date.now()});toast("ส่งตรวจแล้ว ดูได้ที่ 📋 บอร์ดโพสต์")}
 function when(at){return new Date(at).toLocaleString("th-TH",{dateStyle:"medium",timeStyle:"short"})}
 // 📊 stats (user 2026-12-08): FB reel views live from the Worker, Shopee clicks/sales by Sub_id 1 = clip code (Claude refreshes /stats on "อัปสถิติ")
-var ST={reels:[],shopee:{},at:0,err:[]},stLoad=0;
+var ST={reels:[],shopee:{},days:null,at:0,err:[]},stLoad=0;
 // the list comes from the pages themselves, not the board (which keeps only the 10 newest posted clips) (user 2026-12-13)
 var KPG=["ลุงเม่น","ถ้ำ","น้องเอิน"],
  // reels that left the board before their id was kept on the clip
@@ -397,7 +398,7 @@ function reelCode(r){var c=clips.find(function(c){return c.fbv===r.vid||(c.pub&&
  c=clips.find(function(c){return c.pub&&c.pub.fb&&!c.pub.fb.vid&&c.pub.cap&&r.cap.indexOf(c.pub.cap.split("\n")[0].slice(0,60))>=0});return c?c.code||"":""} // board card saved without a reel id: match the caption
 function reelTitle(r){return(r.cap||"").replace(/(พิกัด\s*)?https?:\S+ */g,"").split("\n").filter(function(x){return x.trim()&&x.indexOf("🛒")<0})[0]||r.cap||""}
 async function loadStats(){if(stLoad)return;stLoad=1;if(!ST.reels.length)$("colst").innerHTML="<div class='sub'>⏳ กำลังดึงยอดวิวจาก Facebook…</div>";
- try{var s=await fbCall("stats");ST.shopee=s.shopee||{};ST.at=s.at||0}catch(e){}
+ try{var s=await fbCall("stats");ST.days=s.days||null;ST.at=s.at||0}catch(e){}
  var pgs=(myPages.FB||[]).filter(function(n){return KPG.some(function(k){return n.indexOf(k)>=0})}),err=[];
  var got=await Promise.all(pgs.map(async function(n){try{return(await fbCall("fbreels?page="+encodeURIComponent(n))).reels.map(function(r){r.page=n;return r})}catch(e){err.push(n);return ST.reels.filter(function(r){return r.page===n})}})); // failed page = keep its last numbers
  ST.reels=[].concat.apply([],got);ST.err=err;renderStats()}
@@ -410,16 +411,24 @@ function kpiCmp(a,b){var x=kpiVal(a,kSort.k),y=kpiVal(b,kSort.k),r;if(x==null||y
  else r=kSort.d*(typeof x==="string"?x.localeCompare(y,"th",{numeric:true}):x-y);
  return r||kpiVal(b,"date")-kpiVal(a,"date")}
 function kpiSort(k){var col=KCOLS.find(function(x){return x[0]===k});kSort={k:k,d:kSort.k===k&&k!=="date"?-kSort.d:col?col[2]:-1};kPage=1;try{localStorage.setItem("vidlib-kpisort",JSON.stringify(kSort))}catch(e){}renderStats()}
+// Shopee clicks/sales/commission count only these Thai dates (user 2026-12-13: start from 1 December); to "" = up to today
+var KMIN="2026-11-01",kRange={from:"2026-12-01",to:""};
+try{var kr0=JSON.parse(localStorage.getItem("vidlib-kpirange"));if(kr0&&/^\d{4}-\d\d-\d\d$/.test(kr0.from))kRange={from:kr0.from,to:/^\d{4}-\d\d-\d\d$/.test(kr0.to)?kr0.to:""}}catch(e){}
+function kpiRange(from,to){if((from&&from<KMIN)||(to&&to<KMIN))return; // still typing the year
+ kRange={from:from||KMIN,to:to||""};if(kRange.to&&kRange.to<kRange.from)kRange.to="";kPage=1;try{localStorage.setItem("vidlib-kpirange",JSON.stringify(kRange))}catch(e){}renderStats()}
+function kpiSum(){var o={};Object.keys(ST.days||{}).forEach(function(d){if(d<kRange.from||(kRange.to&&d>kRange.to))return;
+ Object.keys(ST.days[d]).forEach(function(k){var x=ST.days[d][k],y=o[k]=o[k]||{clicks:0,fb:0,orders:0,sales:0,comm:0};Object.keys(y).forEach(function(f){y[f]+=x[f]||0})})});return o}
 function kpiGo(p){kPage=p;renderStats()}
-function renderStats(){var n=function(x){return x==null?"–":Math.round(x).toLocaleString("th-TH")},rows=ST.reels.slice();rows.forEach(function(r){r.code=reelCode(r)});rows.sort(kpiCmp);
+function renderStats(){var n=function(x){return x==null?"–":Math.round(x).toLocaleString("th-TH")},rows=ST.reels.slice();ST.shopee=kpiSum();rows.forEach(function(r){r.code=reelCode(r)});rows.sort(kpiCmp);
  var pages=Math.max(1,Math.ceil(rows.length/KPER));kPage=Math.min(Math.max(1,kPage),pages);
  var sh=function(c){return ST.shopee[c.code]||{}},none=ST.shopee["-"];
  var tv=0,tk=0,ts=0,tc=0;rows.forEach(function(r){tv+=r.views||0});Object.keys(ST.shopee).forEach(function(k){var x=ST.shopee[k];tk+=x.clicks||0;ts+=x.sales||0;tc+=x.comm||0});
- $("colst").innerHTML="<div class='kpis'>"+[["วิว FB รวม",n(tv)],["คลิกลิงก์",n(tk)],["ยอดขาย","฿"+n(ts)],["ค่าคอมจริง","฿"+tc.toFixed(2)]].map(function(x){return"<div class='kc'><span>"+x[0]+"</span><b>"+x[1]+"</b></div>"}).join("")+"</div><div class='sth'><h2>รายคลิป (Facebook) <span class='cnt'>"+rows.length+"</span></h2><button class='"+(kSort.k==="date"?"p":"")+"' onclick='kpiSort(\"date\")'>ล่าสุดก่อน</button></div><div class='tw'><table class='stt'><tr>"+KCOLS.map(function(x){var on=kSort.k===x[0];return"<th"+(on?" aria-sort='"+(kSort.d>0?"ascending":"descending")+"'":"")+"><button class='"+(on?"on":"")+"' title='กดเพื่อเรียง กดซ้ำเพื่อกลับด้าน' onclick='kpiSort(\""+x[0]+"\")'>"+x[1]+(on?kSort.d>0?" ▲":" ▼":" ↕")+"</button></th>"}).join("")+"</tr>"+rows.slice((kPage-1)*KPER,kPage*KPER).map(function(c){var v=c.views,k=sh(c).clicks||0;
+ var kd=function(d){return new Date(d+"T12:00").toLocaleDateString("th-TH",{day:"numeric",month:"short",year:"2-digit"})},isR=function(f,t){return kRange.from===f&&kRange.to===t?"p":""};
+ $("colst").innerHTML="<div class='kpr'><b>นับยอด Shopee</b><label>ตั้งแต่ <input type='date' id='kf' min='"+KMIN+"' value='"+kRange.from+"' onchange='kpiRange(this.value,$(\"kt\").value)'></label><label>ถึง <input type='date' id='kt' min='"+KMIN+"' value='"+kRange.to+"' onchange='kpiRange($(\"kf\").value,this.value)'></label><button class='"+isR("2026-12-01","")+"' onclick='kpiRange(\"2026-12-01\",\"\")'>ธ.ค. เป็นต้นไป</button><button class='"+isR(KMIN,"")+"' onclick='kpiRange(KMIN,\"\")'>ทั้งหมด</button><span class='sub'>"+(ST.days?kd(kRange.from)+" – "+(kRange.to?kd(kRange.to):"วันนี้"):"⚠️ ยังไม่มีข้อมูลรายวันจาก Shopee")+"</span></div><div class='kpis'>"+[["วิว FB รวม (ทั้งหมด)",n(tv)],["คลิกลิงก์",n(tk)],["ยอดขาย","฿"+n(ts)],["ค่าคอมจริง","฿"+tc.toFixed(2)]].map(function(x){return"<div class='kc'><span>"+x[0]+"</span><b>"+x[1]+"</b></div>"}).join("")+"</div><div class='sth'><h2>รายคลิป (Facebook) <span class='cnt'>"+rows.length+"</span></h2><button class='"+(kSort.k==="date"?"p":"")+"' onclick='kpiSort(\"date\")'>ล่าสุดก่อน</button></div><div class='tw'><table class='stt'><tr>"+KCOLS.map(function(x){var on=kSort.k===x[0];return"<th"+(on?" aria-sort='"+(kSort.d>0?"ascending":"descending")+"'":"")+"><button class='"+(on?"on":"")+"' title='กดเพื่อเรียง กดซ้ำเพื่อกลับด้าน' onclick='kpiSort(\""+x[0]+"\")'>"+x[1]+(on?kSort.d>0?" ▲":" ▼":" ↕")+"</button></th>"}).join("")+"</tr>"+rows.slice((kPage-1)*KPER,kPage*KPER).map(function(c){var v=c.views,k=sh(c).clicks||0;
   return"<tr><td>"+esc(c.page)+"</td><td><a class='kcl' title='เปิดคลิปนี้บน Facebook' target='_blank' rel='noopener' href='https://www.facebook.com/reel/"+encodeURIComponent(c.vid)+"'>"+(/^https:[^'\s]+$/.test(c.pic)?"<img src='"+esc(c.pic)+"' alt='' loading='lazy'>":"<span class='ph'>🎬</span>")+"<span><b>"+esc(c.code||"ไม่มีรหัส")+" ↗</b><small>"+esc(reelTitle(c))+"</small></span></a></td><td>"+n(v)+"</td><td>"+k+"</td><td>"+n(sh(c).sales||0)+"</td><td>"+(sh(c).comm||0).toFixed(2)+"</td><td>"+(k&&v!=null?n(v/k):"–")+"</td></tr>"}).join("")+
   (none?"<tr><td colspan=2 class='sub'>ลิงก์ไม่มี Sub_id</td><td></td><td>"+none.clicks+"</td><td>"+n(none.sales)+"</td><td>"+(none.comm||0).toFixed(2)+"</td><td></td></tr>":"")+"</table></div>"+
   (pages>1?"<div class='pgr'><button "+(kPage===1?"disabled":"")+" onclick='kpiGo("+(kPage-1)+")'>‹ ก่อนหน้า</button>"+Array.from({length:pages},function(_,i){return"<button class='"+(i+1===kPage?"p":"")+"' onclick='kpiGo("+(i+1)+")'>"+(i+1)+"</button>"}).join("")+"<button "+(kPage===pages?"disabled":"")+" onclick='kpiGo("+(kPage+1)+")'>ถัดไป ›</button></div>":"")+
-  (ST.err.length?"<div class='sub' style='margin-top:6px;color:var(--ac)'>⚠️ ดึงวิวไม่สำเร็จ: "+esc(ST.err.join(", "))+" (รีเฟรชเพื่อลองใหม่)</div>":"")+"<div class='sub' style='margin-top:6px'>วิวดึงสดจาก Facebook ทุกครั้งที่เปิดหน้านี้ · คลิก/ยอดขายจาก Shopee "+(ST.at?"อัปเมื่อ "+when(ST.at):"ยังไม่มีข้อมูล")+" · ค่าคอมจริง = ค่าคอมโดยประมาณที่ Shopee รายงาน (ยังไม่หักคำสั่งซื้อที่ถูกยกเลิกภายหลัง) · รายงาน Shopee ช้าราว 1 วัน · วิวต่อ 1 คลิก ยิ่งน้อยยิ่งดี</div>"}
+  (ST.err.length?"<div class='sub' style='margin-top:6px;color:var(--ac)'>⚠️ ดึงวิวไม่สำเร็จ: "+esc(ST.err.join(", "))+" (รีเฟรชเพื่อลองใหม่)</div>":"")+"<div class='sub' style='margin-top:6px'>วิวดึงสดจาก Facebook ทุกครั้งที่เปิดหน้านี้ เป็นยอดสะสม ไม่เปลี่ยนตามช่วงวันที่ · คลิก/ยอดขายจาก Shopee "+(ST.at?"อัปเมื่อ "+when(ST.at):"ยังไม่มีข้อมูล")+" · ค่าคอมจริง = ค่าคอมโดยประมาณที่ Shopee รายงาน (ยังไม่หักคำสั่งซื้อที่ถูกยกเลิกภายหลัง) · รายงาน Shopee ช้าราว 1 วัน · วิวต่อ 1 คลิก ยิ่งน้อยยิ่งดี</div>"}
 function renderBoard(){renderCal();if($("board").hidden)return;var now=Date.now();
  COLS.forEach(function(s,i){var r=clips.filter(function(c){return c.pub&&c.pub.st===s});
   if(i===1)r.sort(function(a,b){return new Date(a.pub.at)-new Date(b.pub.at)});
