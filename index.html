@@ -391,7 +391,7 @@ function when(at){return new Date(at).toLocaleString("th-TH",{dateStyle:"medium"
 // 📊 stats (user 2026-12-08): FB reel views live from the Worker, Shopee clicks/sales by Sub_id 1 = clip code (Claude refreshes /stats on "อัปสถิติ")
 var ST={reels:[],shopee:{},days:null,at:0,err:[]},stLoad=0;
 // the list comes from the pages themselves, not the board (which keeps only the 10 newest posted clips) (user 2026-12-13)
-var KPG=["ลุงเม่น","ถ้ำ","น้องเอิน"],
+var KPG=["ลุงเม่น","ถ้ำ","น้องเอิน","หมานแน่"],
  // reels that left the board before their id was kept on the clip
  KOLD={"1539909678045206":"EP01-ไฟฉาย","2069958513683175":"EP02-ไฟแช็ก","1637848507456246":"EP03","2524360728392383":"EP04","4790646334596153":"EP05","1024415533473302":"EP07","2410025816497510":"EP08","4007120159427540":"EP09","29358777890450557":"EP10","1167347376299163":"EP11","2268325460697663":"EP12","4272147549596670":"EP16","2090924538292914":"C0002","1149787264436311":"C0003","1803571267412871":"C0004","1430850402465329":"C0005","1533040965409060":"C0007","1767165671642155":"C0008","985877114314573":"C0008B","2230686457853386":"C0008C","1699019334961867":"C0009","1641685401064864":"C0009B"};
 function reelCode(r){var c=clips.find(function(c){return c.fbv===r.vid||(c.pub&&c.pub.fb&&c.pub.fb.vid===r.vid)});if(c)return c.code||"";if(KOLD[r.vid])return KOLD[r.vid];
@@ -474,8 +474,8 @@ async function pubCancel(){var c=byId(pid),p=c.pub;if(!confirm("ยกเลิ�
  if(hadTT){window.open("https://www.tiktok.com/tiktokstudio/content","_blank");toast("ยกเลิก FB แล้ว · TikTok ต้องลบคลิปที่ตั้งเวลาไว้เองในหน้าที่เปิดขึ้น")}else toast("ยกเลิกการลงคลิปแล้ว")}
 function plats(){return Array.from($("p_plat").querySelectorAll("input:checked"),function(x){return x.value})}
 // pre-pick by page (user 2026-12-08): บันทึกผนังถ้ำ clips (EPxx / #บันทึกผนังถ้ำ) → that page FB+IG+TT, other clips → ลุงเม่น FB+TT; still editable in รอตรวจ
-function pgDefault(c){var cave=/^EP\d/.test(c.code||"")||/บันทึกผนังถ้ำ/.test((c.pub&&c.pub.cap)||""),oen=/^OE\d/.test(c.code||""),k=oen?"น้องเอิน":cave?"ถ้ำ":"ลุงเม่น",o={};
- ["FB","TT"].forEach(function(v){o[v]=myPages[v].find(function(n){return n.indexOf(k)>=0})||"-"});return{pages:oen?["FB"]:cave?["FB","IG","TT"]:["FB","TT"],pageOf:o}}
+function pgDefault(c){var cave=/^EP\d/.test(c.code||"")||/บันทึกผนังถ้ำ/.test((c.pub&&c.pub.cap)||""),oen=/^OE\d/.test(c.code||""),mn=/^MN\d/.test(c.code||""),k=mn?"หมานแน่":oen?"น้องเอิน":cave?"ถ้ำ":"ลุงเม่น",o={};
+ ["FB","TT"].forEach(function(v){o[v]=myPages[v].find(function(n){return n.indexOf(k)>=0})||"-"});return{pages:oen||mn?["FB"]:cave?["FB","IG","TT"]:["FB","TT"],pageOf:o}}
 function pgSel(v){return $("pg_"+(v==="IG"?"FB":v)).querySelector("select")}
 function pgUI(){var p=plats();["FB","TT"].forEach(function(v){$("pg_"+v).hidden=p.indexOf(v)<0&&!(v==="FB"&&p.indexOf("IG")>=0);if(!pgSel(v).value)pgSel(v).value="-"})}
 // saved page names per platform (this browser only)
