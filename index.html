@@ -90,6 +90,10 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:2px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .pv.tallpv{aspect-ratio:9/16;width:min(100%,calc(70vh * 9 / 16));margin-left:auto;margin-right:auto;max-width:100%}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:8px 14px;border-radius:99px;font-size:14px;z-index:9;max-width:90vw;text-align:center}
+#up{position:fixed;inset:calc(14px + env(safe-area-inset-top,0px)) 14px auto auto;margin:0;width:min(340px,calc(100vw - 28px));max-height:70vh;overflow:auto;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;box-shadow:0 8px 28px rgba(16,24,40,.18);font-size:14px}
+#up h3{margin:0 0 4px;font-size:14px}#up .uj{padding:8px 0;border-top:1px solid var(--bd)}#up .uh{display:flex;gap:8px;align-items:center}#up .uh b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+#up .uh button{border:0;background:none;padding:2px 6px;color:var(--mu);cursor:pointer}#up .ub{height:6px;border-radius:9px;background:var(--th);overflow:hidden;margin:6px 0 4px}#up .ub i{display:block;height:100%;border-radius:9px;background:var(--ac);transition:width 1s linear}
+#up .um{color:var(--mu);font-size:13px}#up .s2 i{background:var(--ok)}#up .s3 i{background:#dc2626}#up .s3 .um{color:#dc2626}
 .code{font:600 13px/1.4 ui-monospace,Consolas,monospace;background:var(--tx);color:var(--bg);border:0;border-radius:6px;padding:1px 8px;margin-bottom:4px;cursor:pointer}
 .thp{display:flex;gap:10px;align-items:center}
 .thp img{width:120px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:var(--th)}
@@ -272,6 +276,7 @@ button{box-shadow:none}
 </div>
 
 <div id="toast" hidden></div>
+<div id="up" popover="manual" role="status"></div>
 <dialog id="pgd">
  <h2 style="margin-top:0">⚙ เพจของเรา</h2>
  <div class="f"><label>เพจ FB (เชื่อมแล้วโพสต์ได้จริง)</label><div id="pl_FB"></div><div class="row"><button class="p" onclick="fbSetup()">🔗 เชื่อมเพจ FB</button><button onclick="fbSync()">↻ ดึงรายชื่อเพจ</button></div></div>
@@ -443,7 +448,7 @@ async function openPub(id){pid=id;var c=byId(id),p=c.pub;
  $("pt").textContent=(c.code?c.code+" ":"")+c.title;$("p_at").value=p.mode==="pick"?p.at||"":"";$("p_mode").value=p.mode||"now";$("p_slot").value=p.slot||"09";modeUI();$("p_pin").checked=!!p.pin;$("p_prod").value=p.prod||"";$("p_probox").hidden=!p.pin;$("p_where").value=p.where||"ลิงก์บนสุดของแคปชั่น";shopPick(c.code);
  $("p_cap").value=p.cap||"";$("p_capt").value=p.capTT||"";var df=p.pages&&p.pages.length?{pages:p.pages,pageOf:p.pageOf||{}}:pgDefault(c);$("p_plat").querySelectorAll("input").forEach(function(x){x.checked=df.pages.indexOf(x.value)>=0});["FB","TT"].forEach(function(v){pgSel(v).value=df.pageOf[v]||"-";if(!pgSel(v).value)pgSel(v).value="-"});pgUI();
  var ro=p.st!=="รอตรวจ";$("p_form").hidden=ro;$("p_sum").innerHTML=ro?pubSum(p):"";$("p_ok").hidden=ro;$("p_ok").textContent="✅ อนุมัติโพสต์";$("p_done").hidden=p.st!=="รอโพสต์";$("p_back").hidden=true;$("p_cancel").hidden=p.st!=="รอโพสต์";$("p_out").hidden=p.st==="รอโพสต์";
- var b=$("p_pv");pd.showModal();
+ var b=$("p_pv");pd.showModal();upTop();
  if(hasFile(c)){b.innerHTML='<div class="sub">⏬ กำลังโหลดคลิป…</div>';
   try{b.innerHTML='<div class="pv tallpv"><video controls playsinline src="'+URL.createObjectURL(await clipBlob(c))+'"></video></div>'}catch(e){b.innerHTML='<div class="sub">โหลดไฟล์ไม่ได้</div>'}}
  else{var h=embed(c.file,c.tin);b.innerHTML=h?pvWrap(h):"";fitDy()}}
@@ -521,36 +526,56 @@ async function fbPost(c,page,caption,at,comment){ // at: unix seconds; under 10 
  var t=at-Date.now()/1000>600?Math.round(at):0;
  await fbCall("finish?"+pq,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({vid:s.video_id,caption:caption,at:t,comment:comment})});
  return{vid:s.video_id,at:t,page:page}}
-async function approve(){var mode=$("p_mode").value,slot=$("p_slot").value,
+// approve = read the form, close the dialog, queue the job; the pop-up at the top right shows every job (user 2026-12-16)
+function approve(){var mode=$("p_mode").value,slot=$("p_slot").value,
  at=mode==="now"?localISO(new Date()):mode==="today"?localISO(new Date()).slice(0,11)+slot+":"+String(7+Math.floor(Math.random()*47)).padStart(2,"0"):$("p_at").value,pin=$("p_pin").checked,prod=$("p_prod").value.trim(),cap=$("p_cap").value.trim(),capT=$("p_capt").value.trim(),pages=plats();
  if(!pages.length){alert("เลือกเพจที่จะโพสต์ก่อน");return}
  if(!at){alert("ใส่เวลาโพสต์ก่อน");return}if(pin&&!prod){alert("ใส่ชื่อหรือลิงก์สินค้าที่จะปัก");return}
- var c=byId(pid),fbPage=pages.indexOf("FB")>=0?pgSel("FB").value:"",fb=c.pub.fb||null,where=pin?$("p_where").value:"",tt=c.pub.tt||null,
-  fullCap=(pin&&where!=="ลิงก์ใต้คอมเมนต์"?prod+"\n\n":"")+cap,
-  askFb=fbPage&&fbPage!=="-"&&!fb,ttCap=capT||cap,ttAt=mode==="now"?0:new Date(at).getTime();
- if(pages.indexOf("TT")>=0&&!tt&&IS_MOB)tt={st:"รอคอม",cap:ttCap,at:ttAt,acct:pgSel("TT").value}; // TikTok needs the helper on a computer: the computer's open site picks it up (ttRun)
- var ttw=pages.indexOf("TT")>=0&&!tt?window.open("about:blank","_blank"):null; // open now: after the awaits below the browser would block the pop-up
- if(pages.indexOf("TT")>=0&&!tt&&!ttw){alert("เบราว์เซอร์บล็อกหน้าต่างใหม่ กดอนุญาต pop-up ให้เว็บนี้ก่อน");return}
- if(ttw)ttw.document.write("<p style='font:20px sans-serif;padding:20px'>⏳ กำลังเตรียมคลิปส่ง TikTok…</p>");
- if(askFb){ // already-sent clips are not sent again
-  $("p_ok").disabled=true;
-  try{fb=await fbPost(c,fbPage,fullCap,new Date(at)/1000,pin&&where!=="ลิงก์บนสุดของแคปชั่น"?prod:"")}
-  catch(e){if(ttw)ttw.close();alert("โพสต์ FB ไม่สำเร็จ: "+e.message);return}
-  finally{$("p_ok").disabled=false}}
- var ig=c.pub.ig||null;
- if(pages.indexOf("IG")>=0&&!ig){ // IG has no scheduling: the Worker cron posts it at the time
-  if(!c.cloud){if(ttw)ttw.close();alert("IG ใช้ได้เฉพาะคลิปที่ส่งตรวจผ่านเซิร์ฟเวอร์");return}
-  $("p_ok").disabled=true;
-  try{var ri=await fbCall("igkv?page="+encodeURIComponent(pgSel("FB").value),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({key:c.cloud.key,parts:c.cloud.parts,caption:fullCap,at:mode==="now"?0:Math.round(new Date(at)/1000)})});ig={key:c.cloud.key,st:ri.st,err:ri.err||""}}
-  catch(e){if(ttw)ttw.close();alert("ตั้งโพสต์ IG ไม่สำเร็จ: "+e.message);if(!fb)return}
-  finally{$("p_ok").disabled=false}}
- if(ttw){$("p_ok").disabled=true;
-  try{tt={job:await ttPost(c,ttw,ttCap,ttAt,pgSel("TT").value),st:"กำลังส่ง"}}
-  catch(e){ttw.close();alert("ส่งคลิปให้ TikTok ไม่สำเร็จ: "+e.message);if(!fb)return}
-  finally{$("p_ok").disabled=false}}
- var done=fb&&!fb.at&&pages.length===1; // FB only and published now
- if(done)c.pub.posted=Date.now();
- setPub(c,Object.assign(c.pub,{fb:fb,ig:ig,tt:tt,st:done?"โพสต์แล้ว":"รอโพสต์",at:at,mode:mode,slot:mode==="today"?slot:"",pin:pin,prod:pin?prod:"",where:where,cap:cap,capTT:capT,pages:pages,pageOf:pages.reduce(function(o,v){o[v]=$("pg_"+v)?pgSel(v).value:(v==="IG"?pgSel("FB").value:"");return o},{})}));pd.close();toast("อนุมัติแล้ว "+(slotText(c.pub)||"โพสต์ "+when(at)));if(tt)ttWatch(c)}
+ var c=byId(pid);if(upQ.some(function(j){return j.id===c.id&&j.s<2})){alert("คลิปนี้กำลังลงอยู่ ดูมุมขวาบน");return}
+ if(pages.indexOf("IG")>=0&&!c.pub.ig&&!c.cloud){alert("IG ใช้ได้เฉพาะคลิปที่ส่งตรวจผ่านเซิร์ฟเวอร์");return}
+ var needTT=pages.indexOf("TT")>=0&&!c.pub.tt,ttw=needTT&&!IS_MOB?window.open("about:blank","_blank"):null; // open now: later the browser would block the pop-up
+ if(needTT&&!IS_MOB&&!ttw){alert("เบราว์เซอร์บล็อกหน้าต่างใหม่ กดอนุญาต pop-up ให้เว็บนี้ก่อน");return}
+ if(ttw)ttw.document.write("<p style='font:20px sans-serif;padding:20px'>⏳ รอคิวส่ง TikTok… อย่าเพิ่งปิดหน้านี้</p>");
+ var f={at:at,mode:mode,slot:mode==="today"?slot:"",pin:pin,prod:pin?prod:"",where:pin?$("p_where").value:"",cap:cap,capTT:capT,pages:pages,pageOf:pages.reduce(function(o,v){o[v]=$("pg_"+v)?pgSel(v).value:(v==="IG"?pgSel("FB").value:"");return o},{})};
+ setPub(c,Object.assign(c.pub,f)); // keeps what was typed if the job fails
+ upQ.push({id:c.id,name:(c.code?c.code+" ":"")+c.title,f:f,fbPage:pgSel("FB").value,ttAcct:pgSel("TT").value,ttw:ttw,s:0,msg:"รอคิว"});pd.close();upDraw();upNext()}
+var upQ=[],upT=null; // s: 0 waiting, 1 running, 2 done, 3 failed
+function upTop(){var u=$("up");if(!upQ.length||!u.showPopover)return;if(u.matches(":popover-open"))u.hidePopover();u.showPopover()} // again on top of a dialog opened later
+function upDraw(){var u=$("up"),n=upQ.filter(function(j){return j.s<2}).length;
+ if(!upQ.length){if(u.showPopover&&u.matches(":popover-open"))u.hidePopover();clearInterval(upT);upT=null;return}
+ u.innerHTML="<h3>"+(n?"⏫ กำลังลงคลิป เหลือ "+n+" คลิป · อย่าปิดหน้านี้":"ลงคลิปเสร็จแล้ว")+"</h3>"+upQ.map(function(j,i){var el=j.s===1?(Date.now()-j.t0)/1000:0,
+   w=j.s>1?100:j.s?Math.round(((j.k-1)+.95*(1-Math.exp(-el/60)))/j.n*100):0; // FB gives no real progress: the bar is an estimate, the clock is real
+  return'<div class="uj s'+j.s+'"><div class="uh"><b title="'+esc(j.name)+'">'+(j.s===2?"✅ ":j.s===3?"❌ ":"")+esc(j.name)+"</b>"+(j.s>1?'<button title="ปิด" onclick="upQ.splice('+i+',1);upDraw()">✕</button>':"")+'</div><div class="ub"><i style="width:'+w+'%"></i></div><div class="um">'+esc(j.msg)+(j.s===1?" · "+Math.floor(el/60)+":"+String(Math.floor(el%60)).padStart(2,"0")+" นาที (ปกติ 1–4 นาที)":"")+"</div></div>"}).join("");
+ if(u.showPopover&&!u.matches(":popover-open"))u.showPopover();
+ if(n&&!upT)upT=setInterval(upDraw,1000);if(!n){clearInterval(upT);upT=null}}
+async function upNext(){if(upQ.some(function(j){return j.s===1}))return;var j=upQ.find(function(x){return!x.s});if(!j)return; // one at a time: each post streams the whole file through the Worker
+ j.s=1;j.k=1;j.n=1;j.t0=Date.now();j.msg="กำลังเริ่ม";upDraw();
+ try{var er=await upJob(j);j.s=er?3:2;j.msg=er||("เสร็จแล้ว · "+(j.out||""))}
+ catch(e){if(j.ttw)try{j.ttw.close()}catch(x){}
+  j.s=3;j.msg="ไม่สำเร็จ: "+e.message+(j.sent?" · อาจลงไปแล้ว เช็กที่เพจก่อนกดใหม่":"")}
+ upDraw();if(j.s===2)setTimeout(function(){var i=upQ.indexOf(j);if(i>=0){upQ.splice(i,1);upDraw()}},15000);
+ upNext()}
+async function upJob(j){var f=j.f,has=function(v){return f.pages.indexOf(v)>=0},errs=[],
+  cur=function(){var c=byId(j.id);if(!c||!c.pub)throw new Error("ไม่พบคลิปบนบอร์ด");return c}, // looked up every time: the sync replaces the list while we wait
+  save=function(k,v){var c=cur();c.pub[k]=v;setPub(c,c.pub)}, // saved at once, so approving again never posts twice
+  p=cur().pub,doFb=has("FB")&&j.fbPage&&j.fbPage!=="-"&&!p.fb,doIg=has("IG")&&!p.ig,doTt=has("TT")&&!p.tt,
+  fullCap=(f.pin&&f.where!=="ลิงก์ใต้คอมเมนต์"?f.prod+"\n\n":"")+f.cap,ttCap=f.capTT||f.cap,ttAt=f.mode==="now"?0:new Date(f.at).getTime(),
+  step=function(m){j.k=j.b?j.k+1:1;j.b=1;j.t0=Date.now();j.msg=m;upDraw()};
+ j.n=Math.max(1,doFb+doIg+doTt);
+ if(doFb){step("กำลังส่งขึ้น Facebook");j.sent=true;save("fb",await fbPost(cur(),j.fbPage,fullCap,new Date(f.at)/1000,f.pin&&f.where!=="ลิงก์บนสุดของแคปชั่น"?f.prod:""));j.sent=false}
+ if(doIg){step("กำลังตั้งโพสต์ Instagram");
+  try{var cl=cur().cloud,ri=await fbCall("igkv?page="+encodeURIComponent(j.fbPage),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({key:cl.key,parts:cl.parts,caption:fullCap,at:f.mode==="now"?0:Math.round(new Date(f.at)/1000)})});save("ig",{key:cl.key,st:ri.st,err:ri.err||""})}
+  catch(e){if(!cur().pub.fb)throw e;errs.push("IG ไม่สำเร็จ: "+e.message)}}
+ if(doTt){step("กำลังส่งให้ TikTok");
+  if(IS_MOB)save("tt",{st:"รอคอม",cap:ttCap,at:ttAt,acct:j.ttAcct}); // TikTok needs the helper on a computer: the computer's open site picks it up (ttRun)
+  else try{save("tt",{job:await ttPost(cur(),j.ttw,ttCap,ttAt,j.ttAcct),st:"กำลังส่ง"})}
+  catch(e){try{j.ttw.close()}catch(x){}if(!cur().pub.fb)throw e;errs.push("TikTok ไม่สำเร็จ: "+e.message)}}
+ var c=cur(),q=c.pub,done=q.fb&&!q.fb.at&&f.pages.length===1; // FB only and published now
+ if(done)q.posted=Date.now();
+ setPub(c,Object.assign(q,f,{st:done?"โพสต์แล้ว":"รอโพสต์"}));j.out=done?"โพสต์แล้ว":slotText(q)||"โพสต์ "+when(f.at);
+ if(q.tt&&q.tt.job)ttWatch(c);
+ return errs.join(" · ")}
+window.addEventListener("beforeunload",function(e){if(upQ.some(function(j){return j.s<2}))e.preventDefault()});
 // --- TikTok: park the clip in the Worker, the Tampermonkey helper (tt-helper.user.js) in the opened tab does the rest
 function rid(){return Array.from(crypto.getRandomValues(new Uint8Array(24)),function(b){return(b%36).toString(36)}).join("")}
 async function ttPost(c,w,caption,at,acct){ // at: ms, 0 = post now; acct = TT page name, its @username is checked by the helper
@@ -563,8 +588,8 @@ async function ttPost(c,w,caption,at,acct){ // at: ms, 0 = post now; acct = TT p
  await fbCall("ttmeta?job="+job,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:(c.code||"clip")+".mp4",size:b.size,parts:n,caption:caption.replace(/\s*\n+\s*/g," "),at:at,acct:acct||""})});
  w.location.href="https://www.tiktok.com/tiktokstudio/upload?cljob="+job;
  return job}
-async function ttWatch(c){var j=c.pub&&c.pub.tt;if(!j)return;
- for(var k=0;k<200&&j.st==="กำลังส่ง";k++){await new Promise(function(r){setTimeout(r,5000)});
+async function ttWatch(c){var j=c.pub&&c.pub.tt,id=c.id;if(!j)return;
+ for(var k=0;k<200&&j.st==="กำลังส่ง";k++){await new Promise(function(r){setTimeout(r,5000)});c=byId(id);j=c&&c.pub&&c.pub.tt;if(!j)return; // the sync replaces the list
   try{var m=await fbCall("ttjob?job="+j.job);if(m.status!=="waiting"){j.st=m.status==="done"?"ตั้งเวลาแล้ว":"ผิดพลาด";j.err=m.error||"";setPub(c,c.pub);toast(j.st==="ตั้งเวลาแล้ว"?"✅ TikTok เสร็จแล้ว":"❌ TikTok: "+j.err)}}
   catch(e){if(/ไม่พบงาน/.test(e.message)){j.st="ผิดพลาด";j.err="งานหมดอายุ";setPub(c,c.pub)}}}}
 // drag a card to another column by hand (user 2026-12-08: fix a card that did not move after approving)
@@ -590,8 +615,8 @@ function shopPush(){if(fbKey())fbCall("shop",{method:"POST",headers:{"content-ty
 // --- sync: clip list, board and page names live in the fb-poster Worker (/lib); videos in its KV parts (c.cloud)
 // shortcut: whole list, last writer wins, and KV reads lag ~60 s: edits on two devices within a minute can lose one; move to a Durable Object if that bites
 var libReady=false,libT=null,libAt=0;
-async function libPull(force){if(!fbKey()||(!force&&Date.now()-libAt<90000))return;
- try{var d=await fbCall("lib"),first=!localStorage.getItem("vidlib-synced");
+async function libPull(force){if(!fbKey()||Date.now()-libAt<(force?60000:90000))return; // KV reads lag: right after our own save the server still shows the old list
+ try{var a0=libAt,d=await fbCall("lib");if(libAt!==a0)return;var first=!localStorage.getItem("vidlib-synced");
   if(Array.isArray(d.clips)){if(first){var ids={};d.clips.forEach(function(x){ids[x.id]=1});clips.forEach(function(x){if(!ids[x.id])d.clips.push(x)});
     if(d.pages)["FB","TT"].forEach(function(v){(myPages[v]||[]).forEach(function(n){if(d.pages[v].indexOf(n)<0)d.pages[v].push(n)})})} // first sync on this browser: keep its own clips too
    clips=d.clips;if(d.pages)myPages=d.pages}
