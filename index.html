@@ -291,7 +291,7 @@ button{box-shadow:none}
   <div class="f"><label>เวลาโพสต์ (ระบบจะเตือนเมื่อถึงเวลา)</label><select id="p_mode" onchange="modeUI()"><option value="now">⚡ โพสด่วนทันที</option><option value="today">📅 โพสวันนี้ (เลือกช่วงเวลา)</option><option value="pick">🕒 เลือกวันเวลาเอง</option></select>
    <select id="p_slot" style="margin-top:6px"><option value="09">09:00–10:00</option><option value="12">12:00–13:00</option><option value="17">17:00–18:00</option><option value="19">19:00–20:00</option></select>
    <input type="datetime-local" id="p_at" style="margin-top:6px"></div>
-  <div class="f"><label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--tx)"><input type="checkbox" id="p_pin" onchange="$('p_probox').hidden=!this.checked"> ปักตะกร้าสินค้า</label><div id="p_probox"><select id="p_shop" onchange="shopUse()" style="margin-bottom:6px"></select><input id="p_prod" placeholder="ชื่อสินค้า / ลิงก์สินค้า">
+  <div class="f"><label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--tx)"><input type="checkbox" id="p_pin" onchange="$('p_probox').hidden=!this.checked"> ปักตะกร้าสินค้า</label><div id="p_probox"><select id="p_shop" onchange="shopUse()" style="margin-bottom:6px"></select><textarea id="p_prod" rows="3" placeholder="ชื่อสินค้า / ลิงก์สินค้า (ใส่ได้หลายลิงก์ บรรทัดละ 1 ชิ้น)"></textarea>
    <select id="p_where" style="margin-top:6px"><option>ลิงก์บนสุดของแคปชั่น</option><option>ลิงก์ใต้คอมเมนต์</option><option>ทั้งสองที่</option></select></div></div>
  </div>
  <div class="row">
@@ -455,7 +455,7 @@ function pubSum(p){var pg=p.pageOf||{},row=function(k,v){return v?'<div class="f
  return'<div class="fg" style="margin-top:10px">'+row("เวลาโพสต์",esc(slotText(p)||when(p.at)))+row("FB",fb)+row("IG",p.ig?esc(p.ig.st||"")+(p.ig.err?" · "+esc(p.ig.err):"")+(p.ig.link?"<br>"+a(p.ig.link,"🔗 เปิดโพสต์ IG"):""):"")+row("TT",tt)+row("แคปชั่น",esc(p.cap||"").replace(/\n/g,"<br>"))+(p.capTT?row("แคปชั่น TT",esc(p.capTT)):"")+"</div>"+cartBox(p)}
 // edit basket after approve (user 2026-12-09): changes the FB link comment / caption too; IG and TT can't be edited by API
 function cartBox(p){var r=shop.map(function(x,i){return'<option value="'+i+'">'+esc(x.name)+(x.price?" ฿"+esc(x.price):"")+"</option>"}).join(""),w=p.where||"ลิงก์ใต้คอมเมนต์";
- return'<div class="cartbox"><label>🛒 ตะกร้าสินค้า</label><select id="e_shop" onchange="var x=shop[this.value];if(x)$(\'e_prod\').value=\'🛒 \'+x.name+\' 👉 \'+x.link"><option value="">เลือกจากหน้าสินค้า Shopee…</option>'+r+'</select><textarea id="e_prod" rows="2" placeholder="ชื่อสินค้า / ลิงก์สินค้า">'+esc(p.prod||"")+'</textarea>'+
+ return'<div class="cartbox"><label>🛒 ตะกร้าสินค้า</label><select id="e_shop" onchange="prodAdd(this,\'e_prod\')"><option value="">เลือกจากหน้าสินค้า Shopee…</option>'+r+'</select><textarea id="e_prod" rows="3" placeholder="ชื่อสินค้า / ลิงก์สินค้า (ใส่ได้หลายลิงก์ บรรทัดละ 1 ชิ้น)">'+esc(p.prod||"")+'</textarea>'+
   '<select id="e_where">'+["ลิงก์ใต้คอมเมนต์","ลิงก์บนสุดของแคปชั่น","ทั้งสองที่"].map(function(o){return"<option"+(o===w?" selected":"")+">"+o+"</option>"}).join("")+'</select><button class="p" id="e_save" onclick="cartSave()">บันทึกตะกร้า</button><div class="sub">FB แก้คอมเมนต์/แคปชันให้เลย · IG และ TikTok แก้ผ่านระบบไม่ได้</div></div>'}
 async function cartSave(){var c=byId(pid),p=c.pub,prod=$("e_prod").value.trim(),w=$("e_where").value,pg=p.fb&&(p.fb.page||(p.pageOf||{}).FB),b=$("e_save"),msg=[];
  if(!prod){alert("ใส่สินค้าก่อน");return}b.disabled=true;
@@ -657,7 +657,9 @@ function shopSave(){var p={};["link","name","price","code","img","comm"].forEach
 function shopDel(i){if(confirm("ลบสินค้า "+shop[i].name+"?")){shop.splice(i,1);shopPersist()}}
 function shopPick(code){var r=shop.map(function(p,i){return{p:p,i:i,m:!!code&&p.code===code}}).sort(function(a,b){return b.m-a.m});
  $("p_shop").innerHTML='<option value="">🛒 เลือกสินค้าจากหน้าสินค้า Shopee…</option>'+r.map(function(x){return'<option value="'+x.i+'">'+(x.m?"★ ":"")+esc(x.p.name)+(x.p.price?" ฿"+esc(x.p.price):"")+"</option>"}).join("")}
-function shopUse(){var p=shop[$("p_shop").value];if(p)$("p_prod").value="🛒 "+p.name+" 👉 "+p.link}
+// each pick adds one line, so a clip can carry several product links
+function prodAdd(sel,id){var p=shop[sel.value],t=$(id),v=t.value.trim();if(p&&v.indexOf(p.link)<0)t.value=(v?v+"\n":"")+"🛒 "+p.name+" 👉 "+p.link;sel.value=""}
+function shopUse(){prodAdd($("p_shop"),"p_prod")}
 // 📅 ตารางเวลาลงงาน (user 2026-12-09): month calendar of clips with a post time (pub.at)
 var calM=null;function calGo(d){var t=calM||new Date();calM=d?new Date(t.getFullYear(),t.getMonth()+d,1):new Date();renderCal()}
 function renderCal(){if($("cal").hidden)return;var m=calM||new Date(),y=m.getFullYear(),mo=m.getMonth(),f=new Date(y,mo,1),st=new Date(y,mo,1-f.getDay()),td=new Date().toDateString(),by={};
