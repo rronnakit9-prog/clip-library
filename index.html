@@ -90,6 +90,13 @@ label{font-size:12px;color:var(--mu);display:block;margin-bottom:2px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .pv.tallpv{aspect-ratio:9/16;width:min(100%,calc(70vh * 9 / 16));margin-left:auto;margin-right:auto;max-width:100%}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:8px 14px;border-radius:99px;font-size:14px;z-index:9;max-width:90vw;text-align:center}
+.dt{margin-top:8px;border:1px solid var(--bd);border-radius:12px;padding:12px}.dt button{border:0;background:none;color:var(--tx);border-radius:8px;padding:0;min-height:38px;cursor:pointer;font-size:15px;font-variant-numeric:tabular-nums}
+.dt button:hover:not(:disabled){background:var(--th)}.dt button:disabled{opacity:.28;cursor:default}.dt button.td{box-shadow:inset 0 0 0 1.5px var(--ac)}.dt button.on,.dt button.on:hover{background:var(--ac);color:#fff;font-weight:600}
+.dth{display:flex;align-items:center;margin-bottom:4px}.dth b{flex:1;text-align:center;font-size:16px}.dth button{width:42px;font-size:22px}
+.dtg{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}.dtg>span{font-size:12px;color:var(--mu);padding:4px 0}.dtg button{position:relative}.dtg button i{position:absolute;left:0;right:0;bottom:1px;font:700 10px/1 sans-serif;color:var(--ac)}.dtg button.on i{color:#fff}
+.dtg.hh{grid-template-columns:repeat(8,1fr)}.dtg.mm{grid-template-columns:repeat(6,1fr)}.dtg.hh button:not(.on),.dtg.mm button:not(.on){background:var(--th)}.dt .dtg.hh button,.dt .dtg.mm button{min-height:34px}
+.dtn,.dtl{font-size:13px;color:var(--mu);margin:8px 0 4px}.dtt{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--bd);margin-top:10px;padding-top:10px}.dtt input{width:104px;text-align:center;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.dts{margin-top:12px;padding:10px;border-radius:8px;background:var(--th);font-weight:600;text-align:center}.dts.w{color:#b45309}
 #up{position:fixed;inset:calc(14px + env(safe-area-inset-top,0px)) 14px auto auto;margin:0;width:min(340px,calc(100vw - 28px));max-height:70vh;overflow:auto;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;box-shadow:0 8px 28px rgba(16,24,40,.18);font-size:14px}
 #up h3{margin:0 0 4px;font-size:14px}#up .uj{padding:8px 0;border-top:1px solid var(--bd)}#up .uh{display:flex;gap:8px;align-items:center}#up .uh b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 #up .uh button{border:0;background:none;padding:2px 6px;color:var(--mu);cursor:pointer}#up .ub{height:6px;border-radius:9px;background:var(--th);overflow:hidden;margin:6px 0 4px}#up .ub i{display:block;height:100%;border-radius:9px;background:var(--ac);transition:width 1s linear}
@@ -295,7 +302,7 @@ button{box-shadow:none}
   <div class="f"><label>แคปชั่น TT (สั้น · เว้นว่าง = ใช้แคปชั่นด้านบน)</label><textarea id="p_capt" rows="2" placeholder="แคปชั่นสั้นสำหรับ TikTok #แฮชแท็ก"></textarea></div>
   <div class="f"><label>เวลาโพสต์ (ระบบจะเตือนเมื่อถึงเวลา)</label><select id="p_mode" onchange="modeUI()"><option value="now">⚡ โพสด่วนทันที</option><option value="today">📅 โพสวันนี้ (เลือกช่วงเวลา)</option><option value="pick">🕒 เลือกวันเวลาเอง</option></select>
    <select id="p_slot" style="margin-top:6px"><option value="09">09:00–10:00</option><option value="12">12:00–13:00</option><option value="17">17:00–18:00</option><option value="19">19:00–20:00</option></select>
-   <input type="datetime-local" id="p_at" style="margin-top:6px"></div>
+   <input type="hidden" id="p_at"><div id="p_dt" class="dt"></div></div>
   <div class="f"><label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--tx)"><input type="checkbox" id="p_pin" onchange="$('p_probox').hidden=!this.checked"> ปักตะกร้าสินค้า</label><div id="p_probox"><select id="p_shop" onchange="shopUse()" style="margin-bottom:6px"></select><textarea id="p_prod" rows="3" placeholder="ชื่อสินค้า / ลิงก์สินค้า (ใส่ได้หลายลิงก์ บรรทัดละ 1 ชิ้น)"></textarea>
    <select id="p_where" style="margin-top:6px"><option>ลิงก์บนสุดของแคปชั่น</option><option>ลิงก์ใต้คอมเมนต์</option><option>ทั้งสองที่</option></select></div></div>
  </div>
@@ -499,7 +506,27 @@ function pgUrl(v,n){var t=(n||"").match(/@([\w.]+)/),id=(myPages.ids||{})[n];
 function pgA(v,n){var u=pgUrl(v,n);return u?'<a class="pga" href="'+u+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc(n)+' ↗</a>':esc(n)}
 function pgIds(){if(myPages.ids||!fbKey())return;fbCall("pages").then(function(d){if(d.ids){myPages.ids=d.ids;try{localStorage.setItem(PKEY,JSON.stringify(myPages))}catch(e){}renderBoard()}}).catch(function(){})}
 setTimeout(pgIds,1500);
-function modeUI(){var m=$("p_mode").value;$("p_slot").hidden=m!=="today";$("p_at").hidden=m!=="pick"}
+function modeUI(){var m=$("p_mode").value;$("p_slot").hidden=m!=="today";$("p_dt").hidden=m!=="pick";if(m==="pick")dtOpen()}
+// date + 24-hour time picker (user 2026-12-16). #p_at keeps "YYYY-MM-DDTHH:MM", empty until both a day and a time are picked
+var dtM=null,dtD="",dtT="",p2=function(n){return String(n).padStart(2,"0")},dtDays=["อา","จ","อ","พ","พฤ","ศ","ส"];
+function dtOpen(){var v=$("p_at").value;dtD=v.slice(0,10);dtT=v.slice(11,16);var d=dtD?new Date(dtD+"T00:00"):new Date();dtM=new Date(d.getFullYear(),d.getMonth(),1);dtDraw()}
+function dtSet(d,t){dtD=d;dtT=t;$("p_at").value=d&&t?d+"T"+t:"";dtDraw()}
+function dtType(v){var m=v.trim().match(/^(\d{1,2})[:. ]?(\d{2})$/);if(m&&m[1]<24&&m[2]<60)dtSet(dtD,p2(+m[1])+":"+m[2]);else{toast("พิมพ์เวลาแบบ 24 ชม. เช่น 07:30 หรือ 19:05");dtDraw()}}
+function dtDraw(){var y=dtM.getFullYear(),mo=dtM.getMonth(),now=new Date(),td=localISO(now).slice(0,10),nh=now.getHours(),pg=pgSel("FB").value,by={},h=dtT.slice(0,2),mi=dtT.slice(3),
+  lead=new Date(y,mo,1).getDay(),n=new Date(y,mo+1,0).getDate(),g="";
+ clips.forEach(function(c){var p=c.pub;if(p&&p.st==="รอโพสต์"&&p.at&&(p.pageOf||{}).FB===pg)(by[p.at.slice(0,10)]=by[p.at.slice(0,10)]||[]).push(p.at.slice(11,16))});
+ for(var i=0;i<lead;i++)g+="<span></span>";
+ for(i=1;i<=n;i++){var k=y+"-"+p2(mo+1)+"-"+p2(i),b=(by[k]||[]).length;g+='<button type="button" class="'+(k===dtD?"on ":"")+(k===td?"td":"")+'"'+(k<td?" disabled":"")+' aria-pressed="'+(k===dtD)+'" onclick="dtSet(\''+k+'\',dtT)">'+i+(b?"<i>"+(b>3?b:"•".repeat(b))+"</i>":"")+"</button>"}
+ var hs="",ms="",diff=dtD&&dtT?new Date(dtD+"T"+dtT)-now:null,bk=(by[dtD]||[]).sort();
+ for(i=0;i<24;i++)hs+='<button type="button" class="'+(h===p2(i)?"on":"")+'"'+(dtD===td&&i<nh?" disabled":"")+' onclick="dtSet(dtD,\''+p2(i)+":"+(mi||"00")+'\')">'+p2(i)+"</button>";
+ for(i=0;i<60;i+=5)ms+='<button type="button" class="'+(mi===p2(i)?"on":"")+'"'+(h?"":" disabled")+' onclick="dtSet(dtD,\''+h+":"+p2(i)+'\')">'+p2(i)+"</button>";
+ $("p_dt").innerHTML='<div class="dth"><button type="button" aria-label="เดือนก่อน"'+(y*12+mo<=now.getFullYear()*12+now.getMonth()?" disabled":"")+' onclick="dtM.setMonth(dtM.getMonth()-1);dtDraw()">‹</button><b>'+dtM.toLocaleDateString("th-TH",{month:"long",year:"numeric"})+'</b><button type="button" aria-label="เดือนถัดไป" onclick="dtM.setMonth(dtM.getMonth()+1);dtDraw()">›</button></div>'+
+  '<div class="dtg">'+dtDays.map(function(d){return"<span>"+d+"</span>"}).join("")+g+"</div>"+
+  (dtD?'<div class="dtn">'+(bk.length?"วันที่เลือกมีคลิปของเพจนี้แล้ว: "+bk.join(" · "):"วันที่เลือกยังไม่มีคลิปของเพจนี้")+"</div>":"")+
+  '<div class="dtt"><span>เวลา (24 ชม.)</span><input id="dt_t" inputmode="numeric" maxlength="5" placeholder="--:--" aria-label="เวลา 24 ชั่วโมง" value="'+dtT+'" onchange="dtType(this.value)"></div>'+
+  '<div class="dtl">ชั่วโมง</div><div class="dtg hh">'+hs+'</div><div class="dtl">นาที</div><div class="dtg mm">'+ms+"</div>"+
+  '<div class="dts'+(diff!==null&&diff<6e5?" w":"")+'">'+(diff===null?(dtD?"เลือกเวลาต่อ":dtT?"เลือกวันที่ต่อ":"เลือกวันและเวลา"):"🕒 "+new Date(dtD+"T"+dtT).toLocaleDateString("th-TH",{weekday:"long",day:"numeric",month:"short",year:"numeric"})+" เวลา "+dtT+" น."+(diff<6e5?"<br>⚠️ น้อยกว่า 10 นาที Facebook จะลงทันที":""))+"</div>"}
+$("pg_FB").addEventListener("change",function(){if(!$("p_dt").hidden)dtDraw()})
 function localISO(d){d=new Date(d-d.getTimezoneOffset()*6e4);return d.toISOString().slice(0,16)}
 function slotText(p){return p.mode==="now"?"โพสต์ทันที":p.mode==="today"?new Date(p.at).toLocaleDateString("th-TH",{dateStyle:"medium"})+" "+"เวลา "+new Date(p.at).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"})+" น.":""}
 // --- real FB posting through our Cloudflare Worker (github-pages/fb-worker.js)
