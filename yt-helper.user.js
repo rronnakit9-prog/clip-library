@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         คลังคลิป → YouTube (ตั้งเวลาโพสต์อัตโนมัติ)
 // @namespace    clip-library
-// @version      1.0
+// @version      1.1
 // @description  Fills YouTube Studio with a clip parked by the clip library (fb-poster Worker), then schedules or publishes it.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -38,7 +38,7 @@
     document.execCommand(text ? "insertText" : "delete", false, text); await S(600);
     if (flat(el.innerText) !== flat(text)) throw new Error("กรอก" + what + "ไม่ตรง ยังไม่ได้โพสต์");
   };
-  const field = async (inp, text) => { inp.focus(); inp.select(); document.execCommand("insertText", false, text); await S(300); enter(inp); await S(900); };
+  const field = async (inp, text) => { inp.focus(); inp.select(); document.execCommand("insertText", false, text); await S(300); enter(inp); await S(400); inp.blur(); await S(1500); };
   const radio = async (name, what) => {
     const r = await until(() => vis($(`tp-yt-paper-radio-button[name="${name}"]`)) && $(`tp-yt-paper-radio-button[name="${name}"]`), 20000, what);
     r.click(); await S(500);
@@ -77,16 +77,22 @@
       const at = new Date(meta.at), z = n => String(n).padStart(2, "0");
       (await until(() => vis($("#second-container-expand-button")) && $("#second-container-expand-button"), 20000, "ปุ่มตั้งเวลา")).click(); await S(1000);
       const trig = await until(() => vis($("#datepicker-trigger")) && $("#datepicker-trigger"), 15000, "ช่องวันที่");
-      const day = new Intl.DateTimeFormat((document.documentElement.lang || "th-TH") + "-u-ca-gregory-nu-latn", { day: "numeric", month: "short", year: "numeric" }).format(at).replace(/\s*(ค\.ศ\.|AD)\s*/, " ");
-      trig.click(); await S(800);
-      await field(await until(() => [...document.querySelectorAll("ytcp-date-picker input")].find(vis), 10000, "ปฏิทิน"), day);
-      const nums = t => (t.match(/\d+/g) || []).join(" "), shown = flat(trig.innerText);
+      const day = String(at.getDate());
       const mon = new Intl.DateTimeFormat(document.documentElement.lang || "th-TH", { month: "short" }).format(at);
-      if (nums(shown) !== nums(day) || !shown.includes(mon)) throw new Error("ตั้งวันที่ไม่ตรง (" + shown + ") ยังไม่ได้โพสต์");
+      const same = t => t.includes(mon) && (t.match(/\d+/g) || []).includes(String(at.getFullYear()));
+      trig.click(); await S(1000);
+      // typing a date is ignored by Studio: click the day in the calendar
+      const cell = await until(() => {
+        const box = [...document.querySelectorAll(".calendar-month")].find(x => same(flat((x.querySelector(".calendar-month-label") || {}).innerText)));
+        return box && [...box.querySelectorAll(".calendar-day")].find(d => flat(d.innerText) === day && !/disabled|invisible/.test(d.className));
+      }, 10000, "วันที่ในปฏิทิน");
+      cell.scrollIntoView({ block: "center" }); cell.click(); await S(900);
+      const shown = flat(trig.innerText);
+      if (!same(shown) || !(shown.match(/\d+/g) || []).includes(day)) throw new Error("ตั้งวันที่ไม่ตรง (" + shown + ") ยังไม่ได้โพสต์");
       const ti = await until(() => [...document.querySelectorAll("#time-of-day-container input")].find(vis), 10000, "ช่องเวลา");
       const hm = z(at.getHours()) + ":" + z(at.getMinutes()), en = (at.getHours() % 12 || 12) + ":" + z(at.getMinutes()) + (at.getHours() < 12 ? " AM" : " PM");
       await field(ti, /[ap]m/i.test(ti.value) ? en : hm);
-      if (![hm, hm.replace(/^0/, ""), en].includes(flat(ti.value))) throw new Error("ตั้งเวลาไม่ตรง (" + ti.value + ") ยังไม่ได้โพสต์");
+      if (![hm, hm.replace(/^0/, ""), en].includes(flat(ti.value).replace(/\s*น\.$/, ""))) throw new Error("ตั้งเวลาไม่ตรง (" + ti.value + ") ยังไม่ได้โพสต์");
     } else await radio("PUBLIC", "สาธารณะ");
 
     banner("รออัปโหลดให้ครบ…");
