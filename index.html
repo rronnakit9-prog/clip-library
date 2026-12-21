@@ -528,7 +528,7 @@ async function pubCancel(){var c=byId(pid),p=c.pub;if(!confirm("ยกเลิ�
 function plats(){return Array.from($("p_plat").querySelectorAll("input:checked"),function(x){return x.value})}
 // pre-pick by page (user 2026-12-08): บันทึกผนังถ้ำ clips (EPxx / #บันทึกผนังถ้ำ) → that page FB+IG+TT, other clips → ลุงเม่น FB+TT; still editable in รอตรวจ
 function pgDefault(c){var cave=/^EP\d/.test(c.code||"")||/บันทึกผนังถ้ำ/.test((c.pub&&c.pub.cap)||""),oen=/^OE\d/.test(c.code||""),mn=/^MN\d/.test(c.code||""),gn=/^GN\d/.test(c.code||""),k=gn?"จีโน่":mn?"หมานแน่":oen?"น้องเอิน":cave?"ถ้ำ":"ลุงเม่น",o={};
- ["FB","TT","YT"].forEach(function(v){o[v]=(myPages[v]||[]).find(function(n){return n.indexOf(k)>=0})||"-"});return{pages:gn?["FB","YT"]:oen||mn?["FB"]:cave?["FB","IG","TT"]:["FB","TT"],pageOf:o}}
+ ["FB","TT","YT"].forEach(function(v){o[v]=(myPages[v]||[]).find(function(n){return n.indexOf(k)>=0})||"-"});return{pages:gn?["FB","IG","YT"]:oen||mn?["FB"]:cave?["FB","IG","TT"]:["FB","TT"],pageOf:o}}
 function pgSel(v){return $("pg_"+(v==="IG"?"FB":v)).querySelector("select")}
 function pgUI(){var p=plats();["FB","TT","YT"].forEach(function(v){$("pg_"+v).hidden=p.indexOf(v)<0&&!(v==="FB"&&p.indexOf("IG")>=0);if(!pgSel(v).value)pgSel(v).value="-"})}
 // saved page names per platform (this browser only)
@@ -548,7 +548,7 @@ renderPages();
 // page name → open the page (user 2026-12-09): FB by page id from the Worker, TT by @username in the name
 function pgUrl(v,n){var t=(n||"").match(/@([\w.]+)/),id=(myPages.ids||{})[n];
  if(v==="YT")return YTCH[n]?"https://www.youtube.com/channel/"+YTCH[n]:"";
- if(v==="TT")return t?"https://www.tiktok.com/@"+t[1]:"";if(v==="IG")return t?"https://www.instagram.com/"+t[1]:/ถ้ำ/.test(n)?"https://www.instagram.com/phanangtham":"";return id?"https://www.facebook.com/"+id:""}
+ if(v==="TT")return t?"https://www.tiktok.com/@"+t[1]:"";if(v==="IG")return t?"https://www.instagram.com/"+t[1]:/ถ้ำ/.test(n)?"https://www.instagram.com/phanangtham":/จีโน่/.test(n)?"https://www.instagram.com/geno_by_story":"";return id?"https://www.facebook.com/"+id:""}
 function pgA(v,n){var u=pgUrl(v,n);return u?'<a class="pga" href="'+u+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc(n)+' ↗</a>':esc(n)}
 function pgIds(){if(myPages.ids||!fbKey())return;fbCall("pages").then(function(d){if(d.ids){myPages.ids=d.ids;try{localStorage.setItem(PKEY,JSON.stringify(myPages))}catch(e){}renderBoard()}}).catch(function(){})}
 setTimeout(pgIds,1500);
